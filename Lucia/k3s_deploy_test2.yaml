@@ -1,0 +1,239 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: origin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: origin
+  template:
+    metadata:
+      labels:
+        app: origin
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      containers:
+        - name: origin
+          image: arvalucia/origin:latest
+          ports:
+            - containerPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: origin
+spec:
+  type: NodePort
+  selector:
+    app: origin
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30008
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fetcher
+spec:
+  replicas: 7
+  selector:
+    matchLabels:
+      app: fetcher
+  template:
+    metadata:
+      labels:
+        app: fetcher
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+      containers:
+        - name: fetcher
+          image: arvalucia/fetcher:latest
+          ports:
+            - containerPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fetcher
+spec:
+  selector:
+    app: fetcher
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: acquirer
+spec:
+  replicas: 10
+  selector:
+    matchLabels:
+      app: acquirer
+  template:
+    metadata:
+      labels:
+        app: acquirer
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+      containers:
+        - name: acquirer
+          image: arvalucia/acquirer:latest
+          ports:
+            - containerPort: 8000
+          env: 
+          - name: "CACHE_CAPACITY"
+            value: "50"
+          - name: "CACHE_DISK_CAPACTY"
+            value: "200"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: acquirer
+spec:
+  selector:
+    app: acquirer
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deliverer
+spec:
+  replicas: 10
+  selector:
+    matchLabels:
+      app: deliverer
+  template:
+    metadata:
+      labels:
+        app: deliverer
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      containers:
+        - name: deliverer
+          image: arvalucia/deliverer:latest
+          ports:
+            - containerPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: deliverer
+spec:
+  selector:
+    app: deliverer
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadbalancer
+spec:
+  replicas: 10
+  selector:
+    matchLabels:
+      app: loadbalancer
+  template:
+    metadata:
+      labels:
+        app: loadbalancer
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      containers:
+        - name: loadbalancer
+          image: arvalucia/loadbalancer:latest
+          ports:
+            - containerPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loadbalancer
+spec:
+  type: NodePort
+  selector:
+    app: loadbalancer
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: simulator
+  template:
+    metadata:
+      labels:
+        app: simulator
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      containers:
+        - name: simulator
+          image: arvalucia/simulator:latest
+          env: 
+          - name: "NUMBER_OF_USERS"
+            value: "1000"
+          - name: "NUMBER_OF_DAYS"
+            value: "7"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: simulator
+spec:
+  selector:
+    app: simulator
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000
