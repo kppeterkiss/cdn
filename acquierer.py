@@ -5,6 +5,7 @@ import sys
 from flask import Flask, request
 from influxdb_client import InfluxDBClient
 import os
+from cachetools import LRUCache
 
 CACHE = {}
 STORAGE = {}
@@ -14,12 +15,30 @@ app = Flask(__name__)
 
 
 #TODO: Implement Caching algorithm here, based on Emese's commands
-def Put_data_In_Cache(storage_id:str, data:str) -> str:
+# LRU as example
+#TODO: constuktor megy a main-be, beszúrást itthagyni!!!!!
+
+
+def Put_data_In_Cache(storage_id:str, data:str, maxsize:int) -> str:
+
+
+    LRU = LRUCache(maxsize=maxsize)
+
+
+    LRU.__setitem__(storage_id,data)
+
 
     CACHE["0_0"] = data
     # if storage_id == -1 then data was not presented in storage
     # if storage_id != -1 then data is in storage
     return "0_0"
+
+
+
+
+
+
+
 
 def Is_Data_in_Cache(stream_id:int, chunk_id:int) -> str:
     dict_key = f'{stream_id}_{chunk_id}'
@@ -56,6 +75,12 @@ def get_data():
     stream_id = data["CHUNK_ID"]
     chunk_id = data["STREAM_ID"]
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"deccompressed stream_id {stream_id} and chunk id {chunk_id}")
+
+
+
+
+
+
 
     cache_id = Is_Data_in_Cache(stream_id,chunk_id)
 
