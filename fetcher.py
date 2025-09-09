@@ -82,5 +82,5 @@ if __name__ == "__main__":
 
     ms.Log_Info(influx_DB_url, f"{host}:{port}", TYPE, f"Register self as Active Service")
     ms.Register_Active_Service_Into_DB(influx_DB_url, f'{host}:{port}', TYPE,1)
-    app.run(debug=True, host=host, port=port)
+    app.run(debug=True, host=host, port=5001)
 

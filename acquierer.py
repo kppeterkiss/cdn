@@ -14,45 +14,17 @@ TYPE = 'A'
 app = Flask(__name__)
 
 
-#TODO: Implement Caching algorithm here, based on Emese's commands
-# LRU as example
-#TODO: constuktor megy a main-be, beszúrást itthagyni!!!!!
+def Put_data_In_Cache(key:str,data:str=""):
+        CACHE.__setitem__(key,data)
 
-
-def Put_data_In_Cache(storage_id:str, data:str, maxsize:int) -> str:
-
-
-    LRU = LRUCache(maxsize=maxsize)
-
-
-    LRU.__setitem__(storage_id,data)
-
-
-    CACHE["0_0"] = data
-    # if storage_id == -1 then data was not presented in storage
-    # if storage_id != -1 then data is in storage
-    return "0_0"
-
-
-
-
-
-
-
-
-def Is_Data_in_Cache(stream_id:int, chunk_id:int) -> str:
-    dict_key = f'{stream_id}_{chunk_id}'
-    if dict_key in CACHE.keys():
-        return dict_key
+def is_key_in_mem(key:str, mem_type:str) -> str:
+    if mem_type == 'c':
+        return key if key in CACHE.keys() else -1
+    elif mem_type == 's':
+        return key if key in STORAGE.keys() else -1
     else:
         return -1
 
-def Is_Data_in_Storage(stream_id:int, chunk_id:int) -> str:
-    dict_key = f'{stream_id}_{chunk_id}'
-    if dict_key in STORAGE.keys():
-        return dict_key
-    else:
-        return -1
 
 def Get_Fetchers_URL(client,bucket,mes) -> str:
     ms = app.config['my_ms_provider']
@@ -75,24 +47,25 @@ def get_data():
     stream_id = data["CHUNK_ID"]
     chunk_id = data["STREAM_ID"]
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"deccompressed stream_id {stream_id} and chunk id {chunk_id}")
+    key = f"{stream_id}_{chunk_id}"
 
+    _id = is_key_in_mem(key,'c')
 
-
-
-
-
-
-    cache_id = Is_Data_in_Cache(stream_id,chunk_id)
-
-    if cache_id == -1:                                      # if data not in cache
+    # if data not in cache
+    if _id == -1:
         ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Content not found in cache!")
-        storage_id = Is_Data_in_Storage(stream_id,chunk_id)
+        ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Content checking in storage!")
+        _id = is_key_in_mem(key,'s')
 
-        if storage_id != -1: # 1_12                         # if data in storage
+        # if data in storage
+        if _id != -1: # 1_12
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Content found in storage!")
-            ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Put data into Cache")
-            cache_id = Put_data_In_Cache(storage_id)
-        else:          # data is neither in cache nor storage
+            ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Put content into Cache from storage.")
+
+            Put_data_In_Cache(key=_id,data=STORAGE[key])
+
+        # data is neither in cache nor in storage
+        else:
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Content found neither in cache nor in storage!")
             measurement = 'Active_Service'
             bucket = "CDN"
@@ -105,9 +78,9 @@ def get_data():
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Got fetcher's URL: {Fetchers_URL}")
 
             data = request.get_json()
+            ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE,f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
             stream_id = data["CHUNK_ID"]
             chunk_id = data["STREAM_ID"]
-            ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE,f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
 
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send request to Fetcher on URL: {Fetchers_URL}")
             Get_data = "/Get_data"
@@ -120,21 +93,26 @@ def get_data():
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Got respond from Fetcher on URL: {Fetchers_URL}")
             data = response.text.replace('"','')
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Put data into Cache")
-            cache_id = Put_data_In_Cache(-1,data )
 
-    data = CACHE[cache_id]
+            Put_data_In_Cache(key=key, data=data)
+
+    data = CACHE[key]
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send respond to deliverer on URL {requestor_URL}:5003")
     return data
 
 
 if __name__ == "__main__":
 
-    if len(sys.argv) != 2:  # Need Influx DB's URL as input parameter
-        print("Missing input parameter: Influx DB's URL!")
+    if len(sys.argv) != 3:  # Need Influx DB's URL as input parameter
+        print("Missing input parameter: Influx DB's URL, max size of cache!")
         exit(1)
 
         # Received URL as Influx DB's URL.
     influx_DB_url = sys.argv[1]
+    maxsize = int(sys.argv[2])
+
+    CACHE = LRUCache(maxsize=maxsize)
+    STORAGE = LRUCache(maxsize=maxsize*100)
 
     ms = Micro_service.Micro_service()
 

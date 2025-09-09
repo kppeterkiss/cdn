@@ -1,23 +1,47 @@
+
+
+from flask import Flask, request
+import Micro_service
 import requests
 import json
+import sys
+from influxdb_client import InfluxDBClient
+import os
 
-import Micro_service
 
+def Get_Load_Balancers_URL(client,bucket,mes, ms) -> str:
+    url = ms.Query_Services_URL(client,bucket,mes,'L')
+    return url
 
 if __name__ == "__main__":
+
+
+    if len(sys.argv) != 4:  # Need Influx DB's URL as input parameter
+        print("Missing input parameter: Influx DB's URL!, Streamid, Chunk_id")
+        exit(1)
+
+    influx_DB_url = sys.argv[1]
+    stream_id = sys.argv[2]
+    chunk_id = sys.argv[3]
+
+    token = os.environ.get("INFLUXDB_TOKEN")
+    client = InfluxDBClient(url=influx_DB_url, token=token, org='ELTE',
+                            username='cdn', password='Lippike1982')
+    measurement = 'Active_Service'
+    bucket = "CDN"
 
     ms = Micro_service.Micro_service()
 
     message = {
                 'URL':ms.Get_my_ip_address(),
-                'STREAM_ID':5,
-                'CHUNK_ID':12
+                'STREAM_ID':stream_id,
+                'CHUNK_ID':chunk_id
               }
     headers = {'Content-type': 'application/json'}
 
-    LoadBalancer_URL = "http://192.168.8.159:5004"
 
+    LoadBalancer_URL = Get_Load_Balancers_URL(client, bucket, measurement, ms)
 
     Get_data = "/Get_data"
-    response = requests.post(url=f"{LoadBalancer_URL}{Get_data}",data=json.dumps(message), headers=headers)
+    response = requests.post(url=f"http://{LoadBalancer_URL}{Get_data}",data=json.dumps(message), headers=headers)
     print(response.text)
