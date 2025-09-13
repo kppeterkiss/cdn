@@ -1,7 +1,7 @@
 
 
 from flask import Flask, request
-import Micro_service
+from microservice import Micro_service
 import requests
 import json
 import sys

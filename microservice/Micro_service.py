@@ -1,3 +1,5 @@
+import json
+
 from influxdb_client import InfluxDBClient
 from influxdb_client.client.write_api import SYNCHRONOUS
 
@@ -8,11 +10,19 @@ import os, datetime, pytz
 class Micro_service:
 
     def __init__(self):
-        pass
+        print("Current working directory:", os.getcwd())
+        if os.environ.get("INFLUXDB_TOKEN"):
+            pass
+        with open('./admin_token.json') as f:
+            d=json.load(f)
+            os.environ["INFLUXDB_TOKEN"] = d['token']
+
+
 
     def check_DB_Health(self,Influx_db_url:str) -> bool:
-
-        client = InfluxDBClient(url=Influx_db_url, token=os.environ.get("INFLUXDB_TOKEN"), org="ELTE", )
+        #token="apiv3_bUkzmjxXF6zW4E6J-3syy9nxP3td39mZP99j9Aja_fDCI47bpEB_uIaI-OS0G8Xwygq2t0zpkhcFLCS3fcNPpg"
+        #client = InfluxDBClient(url=Influx_db_url, token=token )
+        client = InfluxDBClient(url=Influx_db_url, token=os.environ.get("INFLUXDB_TOKEN"))
         if client.ping():
             client.__del__()
             return True
@@ -35,7 +45,7 @@ class Micro_service:
 
         timezone = "Europe/Budapest"
 
-        client = InfluxDBClient(url=Influx_db_url, token = token, org='ELTE', username='cdn', password='Lippike1982')
+        client = InfluxDBClient(url=Influx_db_url, token = token)
 
         write_api = client.write_api(write_options=SYNCHRONOUS)
 
@@ -58,8 +68,7 @@ class Micro_service:
         bucket = "CDN"
         timezone = "Europe/Budapest"
 
-        client = InfluxDBClient(url=Influx_db_url, org='ELTE',
-                                username='cdn', password='Lippike1982')
+        client = InfluxDBClient(url=Influx_db_url,token=token)
 
         write_api = client.write_api(write_options=SYNCHRONOUS)
 

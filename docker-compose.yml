@@ -1,0 +1,75 @@
+# compose.yaml
+name: influxdb3
+services:
+
+  origin:
+    build:
+      context: ./
+      dockerfile: ./origin/Dockerfile
+    depends_on:
+      - influxdb3-core
+  fetcher:
+    build:
+      context: ./
+      dockerfile: ./fetcher/Dockerfile
+    depends_on:
+      - origin
+  acquirer:
+    build:
+      context: ./
+      dockerfile: ./acquirer/Dockerfile
+    depends_on:
+      - fetcher
+  deliverer:
+    build:
+      context: ./
+      dockerfile: ./deliverer/Dockerfile
+    depends_on:
+      - acquirer
+  load_balancer:
+    build:
+      context: ./
+      dockerfile: ./load_balancer/Dockerfile
+    depends_on:
+      - deliverer
+
+  simulation:
+    build:
+      context: ./
+      dockerfile: ./simulation/Dockerfile
+    depends_on:
+      - load_balancer
+
+
+
+
+  influxdb3-core:
+    container_name: influxdb3-core
+    image: influxdb:3-core
+    ports:
+      #- '127.0.0.1:8181:8181'
+      - '8181:8181'
+    command:
+      - influxdb3
+      - serve
+      - --node-id=node0
+      - --object-store=file
+      - --data-dir=/var/lib/influxdb3/data
+      - --plugin-dir=/var/lib/influxdb3/plugins
+      - --admin-token-file=/var/lib/influxdb3/admin_token.json
+    volumes:
+      - type: bind
+        source: ./influx/data
+        target: /var/lib/influxdb3/data
+      - type: bind
+        source: ./influx/plugins
+        target: /var/lib/influxdb3/plugins
+      - type: bind
+        source: ./admin_token.json
+        target: /var/lib/influxdb3/admin_token.json
+    #network_mode: host
+    #networks:
+    #  - external-test-network
+#networks:
+#  external-test-network:
+#    external: true

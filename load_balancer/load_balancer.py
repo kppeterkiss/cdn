@@ -1,4 +1,4 @@
-import Micro_service
+from microservice import Micro_service
 import requests
 import json
 import sys
@@ -62,10 +62,12 @@ if __name__ == "__main__":
 
     if len(sys.argv) != 2:  # Need Influx DB's URL as input parameter
         print("Missing input parameter: Influx DB's URL!")
-        exit(1)
-
+        # if testing locally, with containerized influx
+        influx_DB_url = "http://0.0.0.0:8181"
+        print(f"Using default address: {influx_DB_url}")
+    else:
         # Received URL as Influx DB's URL.
-    influx_DB_url = sys.argv[1]
+        influx_DB_url = sys.argv[1]
 
     ms = Micro_service.Micro_service()
 

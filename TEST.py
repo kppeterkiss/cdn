@@ -1,8 +1,7 @@
-import socket
 # Importing required packages
 from flask import Flask, request, jsonify
 from influxdb import InfluxDBClient
-import Micro_service
+from microservice import Micro_service
 
 app = Flask(__name__)
 
@@ -93,7 +92,7 @@ def on_start_up():
 # pass python object to flask:
 #https://stackoverflow.com/questions/14860007/pass-another-object-to-the-main-flask-application
 
-def create_app(ms:Micro_service):
+def create_app(ms: Micro_service):
 
 
     return app

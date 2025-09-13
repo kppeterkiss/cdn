@@ -1,4 +1,4 @@
-import Micro_service
+from microservice import Micro_service
 import requests
 import json
 import sys
@@ -103,13 +103,19 @@ def get_data():
 
 if __name__ == "__main__":
 
-    if len(sys.argv) != 3:  # Need Influx DB's URL as input parameter
-        print("Missing input parameter: Influx DB's URL, max size of cache!")
-        exit(1)
 
+    if len(sys.argv) != 3:  # Need Influx DB's URL as input parameter
+        print("Missing input parameter: Influx DB's URL!")
+        # if testing locally, with containerized influx
+        influx_DB_url = "http://0.0.0.0:8181"
+        maxsize=3
+        print(f"Using default address: {influx_DB_url}")
+        print(f"Using default size: {influx_DB_url}")
+
+    else:
         # Received URL as Influx DB's URL.
-    influx_DB_url = sys.argv[1]
-    maxsize = int(sys.argv[2])
+        influx_DB_url = sys.argv[1]
+        maxsize = int(sys.argv[2])
 
     CACHE = LRUCache(maxsize=maxsize)
     STORAGE = LRUCache(maxsize=maxsize*100)

@@ -1,10 +1,8 @@
 from influxdb_client import InfluxDBClient
-import ipaddress
 # Importing required packages
 import requests
 import json
-import re
-import Micro_service
+from microservice import Micro_service
 
 # Composing a payload for API
 #message = {'text': 'The beauty of the world is greatly dependent on the eyes seeing it.'}
