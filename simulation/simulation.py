@@ -1,64 +1,131 @@
-
-
-from flask import Flask, request
-from microservice import Micro_service
+import Micro_service
 import requests
 import json
 import sys
 from influxdb_client import InfluxDBClient
 import os
 import random
+import csv
+from datetime import datetime, timedelta
+import time
+import aiohttp
+import asyncio
+
+
+SYM_REQ = {}
+SYM_CHUNK_REQ = {}
+
+
+async def send_request(client, bucket, measurement, ms, headers, Get_data, message, max_probe_n):
+    LoadBalancer_URL = Get_Load_Balancers_URL(client, bucket, measurement, ms)
+    i = 0
+    async with aiohttp.ClientSession() as session:
+        while i < max_probe_n:
+            response = await session.post(url=f"http://{LoadBalancer_URL}{Get_data}", data=json.dumps(message), headers=headers)
+            if response.status == 200:
+                print(response.text)
+                break
+            else:
+                i = i+1
+
+
+def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:dict, max_probe_n, ms:Micro_service):
+    token = os.environ.get("INFLUXDB_TOKEN")
+    client = InfluxDBClient(url=influx_DB_url, token=token, org='ELTE',
+                            username='cdn', password='Lippike1982')
+    measurement = 'Active_Service'
+    bucket = "CDN"
+
+    headers = {'Content-type': 'application/json'}
+    Get_data = "/Get_data"
+
+
+    _sim_dt = sim_start_dt
+
+    while _sim_dt <= sim_end_dt:
+
+        _tmp = [value for key, value in SYM_CHUNK_REQ.items() if value['start_time'] == _sim_dt]
+
+        if len(_tmp) > 0:
+            for i in range(len(_tmp)):
+                message = {
+                            'URL': ms.Get_my_ip_address(),
+                            'STREAM_ID': int(_tmp[i]['stream_id']),
+                            'CHUNK_ID': int(_tmp[i]['chunk_id'])
+                }
+                print(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
+                asyncio.run(send_request(client, bucket, measurement, ms, headers, Get_data, message, max_probe_n))
+                print(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
+                time.sleep(1/10)
+
+        _sim_dt = _sim_dt + timedelta(seconds=1)
+
+
+def chop_request(sim_end_dt:datetime) -> dict:
+    i,j = 0,0
+
+    for key,value in SYM_REQ.items():
+        st_dt = value['start_time']
+        duration = value['playtime']
+        str_id = value['stream_id']
+        end_dt = st_dt + timedelta(seconds=duration)
+        trsh_dt = min(end_dt,sim_end_dt)
+        _dt = st_dt
+
+        j=0
+        while _dt < trsh_dt:
+            SYM_CHUNK_REQ[f"req_{i}"] = {"stream_id":str_id, 'chunk_id':j ,'start_time':_dt, 'duration':5}
+            _dt = _dt + timedelta(seconds=5)
+            j = j + 1
+            i=i+1
+    return SYM_CHUNK_REQ
+
 
 def Get_Load_Balancers_URL(client,bucket,mes, ms) -> str:
     url = ms.Query_Services_URL(client,bucket,mes,'L')
     return url
 
 
-def Sym_one_Req(stream_id, chunk_id):
-
-    message = {
-        'URL': ms.Get_my_ip_address(),
-        'STREAM_ID': stream_id,
-        'CHUNK_ID': chunk_id
-    }
-    headers = {'Content-type': 'application/json'}
-
-    LoadBalancer_URL = Get_Load_Balancers_URL(client, bucket, measurement, ms)
-
-    Get_data = "/Get_data"
-    response = requests.post(url=f"http://{LoadBalancer_URL}{Get_data}", data=json.dumps(message), headers=headers)
-    print(f"{stream_id}, {chunk_id}, {response.text}")
-
-
 if __name__ == "__main__":
 
+    format = '%Y-%m-%d_%H:%M:%S'
 
-    if len(sys.argv) != 2:  # Need Influx DB's URL as input parameter
-        print("Missing input parameter: Influx DB's URL!")
-        # if testing locally, with containerized influx
-        influx_DB_url = "http://0.0.0.0:8181"
-        print(f"Using default address: {influx_DB_url}")
-    else:
-        # Received URL as Influx DB's URL.
-        influx_DB_url = sys.argv[1]
+    if len(sys.argv) != 4:  # Need Influx DB's URL as input parameter
+        print("Missing input parameter: Influx DB's URL, Simulation start time, simulation duration (s)!")
+        exit(1)
 
+    influx_DB_url = sys.argv[1]
+    token = os.environ.get("INFLUXDB_TOKEN")
+    client = InfluxDBClient(url=influx_DB_url, token=token, org='ELTE', username='cdn', password='Lippike1982')
+    measurement = 'Active_Service'
+    bucket = "CDN"
+    max_probe_n = 10
+    ms = Micro_service.Micro_service()
 
+    try:
+        sim_start_dt = datetime.strptime(str(sys.argv[2]).split('.')[0],format)
+        sim_end_dt = sim_start_dt + timedelta(seconds=int(sys.argv[3]))
+    except:
+        print("Unable to cast 1st parameter as time or 2nd parmereter as duration (min).")
+        sys.exit(2)
 
     ms = Micro_service.Micro_service()
 
-    token = os.environ.get("INFLUXDB_TOKEN")
-    client = InfluxDBClient(url=influx_DB_url, token=token)
-    measurement = 'Active_Service'
-    bucket = "CDN"
+    read_lines = 0
+    max_line=100
 
-    stream_id = 1
-    chunks = range(3)
+    with open('tv_viewing_data.csv',mode='r') as source_file:
+        reader = csv.reader(source_file,)
+        next(reader, None)
+        for row in reader:
+            cons_start_dt = datetime.strptime(str(row[2]).split('.')[0], '%Y-%m-%d %H:%M:%S')
+            if  sim_start_dt<= cons_start_dt <= sim_end_dt and read_lines < max_line:
+                SYM_REQ[f"data_{read_lines}"] = {"stream_id":int(row[0]), 'playtime':int(row[1]),'start_time':cons_start_dt}
+                read_lines =read_lines+1
 
-    for i in range(10):
-        chunk_id = random.choice(chunks)
-        Sym_one_Req(stream_id,chunk_id)
+    SYM_CHUNK_REQ = chop_request(sim_end_dt)
+    del SYM_REQ
 
-
-
-
-
+    print("Symulation STARTS")
+    start_simulation(sim_start_dt, sim_end_dt, SYM_CHUNK_REQ, max_probe_n, ms)
+    print("Symulation ENDS")

@@ -28,15 +28,16 @@ def Get_Data():
 
 
     data = request.get_json()
-    stream_id = data["CHUNK_ID"]
-    chunk_id = data["STREAM_ID"]
+    chunk_id = data["CHUNK_ID"]
+    stream_id = data["STREAM_ID"]
+    print(f"request  data (F): stream_id: {stream_id}, chunk_id: {chunk_id}")
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
 
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Get Data for response!")
     Data = get_chunk(stream_id,chunk_id)
 
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send response to fetcher on URL: {requestor_URL}:5001")
-
+    print(f"sending data (O): stream_id: {stream_id}, chunk_id: {chunk_id}")
     return json.dumps(Data['Data'])
 
 
