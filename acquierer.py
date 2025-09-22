@@ -33,7 +33,6 @@ def Get_Fetchers_URL(client,bucket,mes) -> str:
 
 @app.route("/Get_data", methods=["GET", "POST"])    # external call from Deliverer.
 def get_data():
-
     ms = app.config['my_ms_provider']
     my_host = app.config['my_host']
     my_port = app.config['my_port']
@@ -44,21 +43,26 @@ def get_data():
 
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"deccompressing stream_id and chunk id START")
     data = request.get_json()
-    stream_id = data["CHUNK_ID"]
-    chunk_id = data["STREAM_ID"]
+    chunk_id = data["CHUNK_ID"]
+    stream_id = data["STREAM_ID"]
+    print(f"request data (D): stream_id: {stream_id}, chunk_id: {chunk_id}")
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"deccompressed stream_id {stream_id} and chunk id {chunk_id}")
     key = f"{stream_id}_{chunk_id}"
 
     _id = is_key_in_mem(key,'c')
 
+    if _id != -1:
+        print(f"data found in cache (A): stream_id: {stream_id}, chunk_id: {chunk_id}")
     # if data not in cache
-    if _id == -1:
+    else:
+        print(f"data not in cache (A): stream_id: {stream_id}, chunk_id: {chunk_id}")
         ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Content not found in cache!")
         ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Content checking in storage!")
         _id = is_key_in_mem(key,'s')
 
         # if data in storage
         if _id != -1: # 1_12
+            print(f" data in storage(A): stream_id: {stream_id}, chunk_id: {chunk_id}")
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Content found in storage!")
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Put content into Cache from storage.")
 
@@ -79,8 +83,8 @@ def get_data():
 
             data = request.get_json()
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE,f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
-            stream_id = data["CHUNK_ID"]
-            chunk_id = data["STREAM_ID"]
+            chunk_id = data["CHUNK_ID"]
+            stream_id = data["STREAM_ID"]
 
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send request to Fetcher on URL: {Fetchers_URL}")
             Get_data = "/Get_data"
@@ -89,15 +93,18 @@ def get_data():
                        'STREAM_ID': stream_id,
                        'CHUNK_ID': chunk_id}
 
+            print(f"request data (A): stream_id: {stream_id}, chunk_id: {chunk_id}")
             response = requests.post(url=f"http://{Fetchers_URL}{Get_data}", data=json.dumps(message), headers=headers)
+            print(f"receive data (A): stream_id: {stream_id}, chunk_id: {chunk_id}")
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Got respond from Fetcher on URL: {Fetchers_URL}")
             data = response.text.replace('"','')
             ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Put data into Cache")
-
+            print(f"Putting data into cache(A): stream_id: {stream_id}, chunk_id: {chunk_id}")
             Put_data_In_Cache(key=key, data=data)
 
     data = CACHE[key]
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send respond to deliverer on URL {requestor_URL}:5003")
+    print(f"sending data (A): stream_id: {stream_id}, chunk_id: {chunk_id}")
     return data
 
 

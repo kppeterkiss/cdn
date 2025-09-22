@@ -22,6 +22,7 @@ def Select_Deliverer(client,bucket,mes) -> str:
 
 @app.route("/Get_data", methods=["GET", "POST"])    # external call from Deliverer.
 def get_data():
+
     ms = app.config['my_ms_provider']
     my_host = app.config['my_host']
     my_port = app.config['my_port']
@@ -37,8 +38,10 @@ def get_data():
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Datarequest got from user on URL {requestor_URL}") # USER
 
     data = request.get_json()
-    stream_id = data["CHUNK_ID"]
-    chunk_id = data["STREAM_ID"]
+    chunk_id = data["CHUNK_ID"]
+    stream_id = data["STREAM_ID"]
+    print(f"request data (U): stream_id: {stream_id}, chunk_id: {chunk_id}")
+
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE,
                 f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
 
@@ -51,10 +54,12 @@ def get_data():
     message = {'URL': ms.Get_my_ip_address(),
                'STREAM_ID': stream_id,
                'CHUNK_ID': chunk_id}
+    print(f"request data(L): stream_id: {stream_id}, chunk_id: {chunk_id}")
     response = requests.post(url=f"http://{Deliverer_URL}{Get_data}", data=json.dumps(message), headers=headers)
+    print(f"receive data (L): stream_id: {stream_id}, chunk_id: {chunk_id}")
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Got respond from deliverer on URL: {Deliverer_URL}")
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send respond to user on URL {requestor_URL}")
-
+    print(f"sending data (L): stream_id: {stream_id}, chunk_id: {chunk_id}")
     return response.text
 
 

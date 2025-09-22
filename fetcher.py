@@ -32,8 +32,9 @@ def Fetch_Data():
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Datarequest got from acquierer on URL {requestor_URL}:5002")
 
     data = request.get_json()
-    stream_id = data["CHUNK_ID"]
-    chunk_id = data["STREAM_ID"]
+    chunk_id = data["CHUNK_ID"]
+    stream_id = data["STREAM_ID"]
+    print(f"request data (A): stream_id: {stream_id}, chunk_id: {chunk_id}")
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
 
 
@@ -46,10 +47,12 @@ def Fetch_Data():
     message = {'URL':ms.Get_my_ip_address(),
                'STREAM_ID': stream_id,
                'CHUNK_ID':chunk_id}
+    print(f"request data (F): stream_id: {stream_id}, chunk_id: {chunk_id}")
     response = requests.post(url=f"http://{Origin_URL}{Get_data}", data=json.dumps(message), headers=headers)
+    print(f"receive data (F): stream_id: {stream_id}, chunk_id: {chunk_id}")
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Got respond from Origin on URL: {Origin_URL}")
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send respond to acquierer on URL {requestor_URL}:5002")
-
+    print(f"sending data (F): stream_id: {stream_id}, chunk_id: {chunk_id}")
     return response.text
 
 
