@@ -57,7 +57,7 @@ docker run --rm -p 8181:8181 \
   -v $PWD/influx/plugins:/var/lib/influxdb3/plugins \
   -v $PWD/admin_token.json:/var/lib/influxdb3/admin_token.json \
   influxdb:3-core influxdb3 serve \
-    --node-id=my-node0 \
+    --node-id=node0 \
     --object-store=file \
     --data-dir=/var/lib/influxdb3/data \
     --plugin-dir=/var/lib/influxdb3/plugins \
@@ -67,8 +67,45 @@ docker run --rm -p 8181:8181 \
 
 for mingw based bash: insert before the command: ```MSYS_NO_PATHCONV=1```
 
+## Grafana 
+
+https://docs.influxdata.com/influxdb3/core/visualize-data/grafana/
+
+# start grafana
+docker run -d -p 3000:3000 --name=grafana \
+  --volume grafana-storage:/var/lib/grafana \
+  grafana/grafana-enterprise
+
+
+
+## Influxdb 3 explorer
+
+ https://docs.influxdata.com/influxdb3/explorer/
+
+
+
+```docker run -d -p 3000:3000 --name=grafana grafana/grafana-oss
+```
+
+
 ## building individual container from root dir
 build  from dockerfile in folder, and copy from root with giving context```docker build -t my_image -f origin/Dockerfile ./```
 ```docker run my_image```
 
 
+## clean up/reset
+rm -r 
+
+# TODO
+Last Value Cache: Using the Last Value Cache to return the most recent values?
+
+
+# conect to influx that runs in compose:
+
+http://127.0.0.1:8181 -ok
+http://localhost:8181 -ok  
+http://0.0.0.0:8181 - fail
+
+#connect to influx that runs in container:
+
+todo

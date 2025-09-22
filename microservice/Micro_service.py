@@ -1,4 +1,5 @@
 import json
+from time import sleep
 
 from influxdb_client import InfluxDBClient
 from influxdb_client.client.write_api import SYNCHRONOUS
@@ -11,10 +12,12 @@ class Micro_service:
 
     def __init__(self):
         print("Current working directory:", os.getcwd())
-        if os.environ.get("INFLUXDB_TOKEN"):
+        if os.environ.get("${INFLUXDB_TOKEN}"):
+            print("Environment variable INFLUXDB_TOKEN is set.")
             pass
         with open('./admin_token.json') as f:
             d=json.load(f)
+            print("setting INFLUXDB_TOKEN ->", d['token'])
             os.environ["INFLUXDB_TOKEN"] = d['token']
 
 
@@ -23,12 +26,15 @@ class Micro_service:
         #token="apiv3_bUkzmjxXF6zW4E6J-3syy9nxP3td39mZP99j9Aja_fDCI47bpEB_uIaI-OS0G8Xwygq2t0zpkhcFLCS3fcNPpg"
         #client = InfluxDBClient(url=Influx_db_url, token=token )
         client = InfluxDBClient(url=Influx_db_url, token=os.environ.get("INFLUXDB_TOKEN"))
-        if client.ping():
-            client.__del__()
-            return True
-        else:
-            client.__del__()
-            return False
+        for trial in range(3):
+            print(f"Influx Connection Trial {trial+1}")
+            if client.ping():
+                client.__del__()
+                return True
+            sleep(3)
+
+        client.__del__()
+        return False
 
     def Get_my_ip_address(self):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

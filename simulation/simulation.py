@@ -42,13 +42,14 @@ if __name__ == "__main__":
         # Received URL as Influx DB's URL.
         influx_DB_url = sys.argv[1]
 
-    token = os.environ.get("INFLUXDB_TOKEN")
-    client = InfluxDBClient(url=influx_DB_url, token=token, org='ELTE',
-                            username='cdn', password='Lippike1982')
-    measurement = 'Active_Service'
-    bucket = "CDN"
+
 
     ms = Micro_service.Micro_service()
+
+    token = os.environ.get("INFLUXDB_TOKEN")
+    client = InfluxDBClient(url=influx_DB_url, token=token)
+    measurement = 'Active_Service'
+    bucket = "CDN"
 
     stream_id = 1
     chunks = range(3)

@@ -1,6 +1,34 @@
 # compose.yaml
-name: influxdb3
+name: sdn
 services:
+
+
+  influxdb3-core:
+    container_name: influxdb3-core
+    image: influxdb:3-core
+    ports:
+      #- '127.0.0.1:8181:8181'
+      - '8181:8181'
+    command:
+      - influxdb3
+      - serve
+      - --node-id=node0
+      - --object-store=file
+      #dev?
+      #- --object-store=memory
+      - --data-dir=/var/lib/influxdb3/data
+      - --plugin-dir=/var/lib/influxdb3/plugins
+      - --admin-token-file=/var/lib/influxdb3/admin_token.json
+    volumes:
+      - type: bind
+        source: ./db/influxdb3-core/data
+        target: /var/lib/influxdb3/data
+      - type: bind
+        source: ./db/influxdb3-core/plugins
+        target: /var/lib/influxdb3/plugins
+      - type: bind
+        source: ./admin_token.json
+        target: /var/lib/influxdb3/admin_token.json
 
   origin:
     build:
@@ -39,37 +67,3 @@ services:
       dockerfile: ./simulation/Dockerfile
     depends_on:
       - load_balancer
-
-
-
-
-  influxdb3-core:
-    container_name: influxdb3-core
-    image: influxdb:3-core
-    ports:
-      #- '127.0.0.1:8181:8181'
-      - '8181:8181'
-    command:
-      - influxdb3
-      - serve
-      - --node-id=node0
-      - --object-store=file
-      - --data-dir=/var/lib/influxdb3/data
-      - --plugin-dir=/var/lib/influxdb3/plugins
-      - --admin-token-file=/var/lib/influxdb3/admin_token.json
-    volumes:
-      - type: bind
-        source: ./influx/data
-        target: /var/lib/influxdb3/data
-      - type: bind
-        source: ./influx/plugins
-        target: /var/lib/influxdb3/plugins
-      - type: bind
-        source: ./admin_token.json
-        target: /var/lib/influxdb3/admin_token.json
-    #network_mode: host
-    #networks:
-    #  - external-test-network
-#networks:
-#  external-test-network:
-#    external: true

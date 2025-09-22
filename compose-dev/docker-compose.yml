@@ -1,0 +1,97 @@
+# compose.yaml
+name: influxdb3
+services:
+
+  origin:
+    build:
+      context: ./
+      dockerfile: ./origin/Dockerfile
+    depends_on:
+      - influxdb3-core
+  fetcher:
+    build:
+      context: ./
+      dockerfile: ./fetcher/Dockerfile
+    depends_on:
+      - origin
+  acquirer:
+    build:
+      context: ./
+      dockerfile: ./acquirer/Dockerfile
+    depends_on:
+      - fetcher
+  deliverer:
+    build:
+      context: ./
+      dockerfile: ./deliverer/Dockerfile
+    depends_on:
+      - acquirer
+  load_balancer:
+    build:
+      context: ./
+      dockerfile: ./load_balancer/Dockerfile
+    depends_on:
+      - deliverer
+
+  simulation:
+    build:
+      context: ./
+      dockerfile: ./simulation/Dockerfile
+    depends_on:
+      - load_balancer
+
+  influxdb3-core:
+    container_name: influxdb3-core
+    image: influxdb:3-core
+    ports:
+      #- '127.0.0.1:8181:8181'
+      - '8181:8181'
+    command:
+      - influxdb3
+      - serve
+      - --node-id=node0
+      - --object-store=file
+      #dev?
+      #- --object-store=memory
+      - --data-dir=/var/lib/influxdb3/data
+      - --plugin-dir=/var/lib/influxdb3/plugins
+      - --admin-token-file=/var/lib/influxdb3/admin_token.json
+    volumes:
+      - type: bind
+        source: ./db/influxdb3-core/data
+        target: /var/lib/influxdb3/data
+      - type: bind
+        source: ./db/influxdb3-core/plugins
+        target: /var/lib/influxdb3/plugins
+      - type: bind
+        source: ./admin_token.json
+        target: /var/lib/influxdb3/admin_token.json
+  explorer:
+    image: influxdata/influxdb3-ui
+    container_name: influxdb3-explorer
+    pull_policy: always
+    command: [ "--mode=admin" ]
+    ports:
+      - "8888:80"
+    volumes:
+      - ./db/influxdb3-explorer/db:/db:rw
+      - ./db/influxdb3-explorer/config:/app-root/config:ro
+      - ./db/influxdb3-explorer/ssl:/etc/nginx/ssl:ro
+    environment:
+      # TODO check this
+      SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:-changeme123456789012345678901234}
+    #restart: unless-stopped
+    depends_on:
+      - influxdb3-core
+
+
+  grafana:
+    image: grafana/grafana-enterprise
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./db/grafana-storage:/var/lib/grafana
+    depends_on:
+      - influxdb3-core
