@@ -54,6 +54,7 @@ if __name__ == "__main__":
 
     empty_bucket(bucket=bucket,org=org,client=client,measurement='Active_Service')
     empty_bucket(bucket=bucket, org=org, client=client, measurement='LogInfo')
+    empty_bucket(bucket=bucket, org=org, client=client, measurement='Consumption_Load')
     #insert_point(client, 0,measurement,timezone)
     #insert_point(client, 1, measurement, timezone)
 
