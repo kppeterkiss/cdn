@@ -5,6 +5,7 @@ import json
 import sys
 from influxdb_client import InfluxDBClient
 import os
+from power_profile import power_profile
 
 # Initiating a Flask application
 app = Flask(__name__)
@@ -18,6 +19,8 @@ def Get_Acquierers_URL(client,bucket,mes) -> str:
 
 @app.route("/Get_data", methods=["GET", "POST"])
 def Fetch_Data():
+
+    pp = app.config['my_power_profile']
     ms = app.config['my_ms_provider']
     my_host = app.config['my_host']
     my_port = app.config['my_port']
@@ -26,6 +29,8 @@ def Fetch_Data():
     bucket = "CDN"
     token = os.environ.get("INFLUXDB_TOKEN")
     influx_DB_url = app.config['Influx_DB_URL']
+
+    pp.inc_act_req_num()
 
     client = InfluxDBClient(url=app.config['Influx_DB_URL'], token=token, org='ELTE',
                             username='cdn', password='Lippike1982')
@@ -57,6 +62,8 @@ def Fetch_Data():
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Got respond from Acquierer on URL: {Acquierer_URL}")
     ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send respond to loadbalancer on URL: {requestor_URL}:5004")
     print(f"sending data (D): stream_id: {stream_id}, chunk_id: {chunk_id}")
+    ms.Log_Consumption(influx_DB_url, f"{host}:{port}", TYPE, pp.get_act_cons_w(), pp.get_act_load_perc())
+    pp.dec_act_req_num()
     return response.text
 
 
@@ -71,8 +78,10 @@ if __name__ == "__main__":
     influx_DB_url = sys.argv[1]
 
     ms = Micro_service.Micro_service()
+    pp = power_profile()
 
     app.config['my_ms_provider'] = ms
+    app.config['my_power_profile'] = pp
 
     host = ms.Get_my_ip_address()
     app.config['my_host'] = host
@@ -89,4 +98,5 @@ if __name__ == "__main__":
 
     ms.Log_Info(influx_DB_url, f"{host}:{port}", TYPE, f"Register self as Active Service")
     ms.Register_Active_Service_Into_DB(influx_DB_url, f'{host}:{port}', TYPE,1)
+    ms.Log_Consumption(influx_DB_url,f"{host}:{port}",TYPE,pp.get_act_cons_w(),pp.get_act_load_perc())
     app.run(debug=True, host=host, port=port)
