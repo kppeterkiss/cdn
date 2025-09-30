@@ -1,8 +1,7 @@
-import socket
-# Importing required packages
-from flask import Flask, request, jsonify
-from influxdb import InfluxDBClient
+from flask import Flask, request, json, Response
 import Micro_service
+from cachetools import LRUCache
+import random
 
 app = Flask(__name__)
 
@@ -42,33 +41,43 @@ app = Flask(__name__)
 
 
 
-# The endpoint of our flask app
-@app.route(rule="/", methods=["GET", "POST"])
-def handle_request():
-    print("index running!")
-    # The GET endpoint
-    if request.method == "GET":
-        return "This is the GET Endpoint of flask API."
+def get_chunk_2(stream_id:str, chunk_id:str):
+    data = {'Data':'010101010101'}
+    return data
 
-    # The POST endpoint
-    if request.method == "POST":
-        # accesing the passed payload
-        payload = request.get_json()
-        # capitalizing the text
-        cap_text = payload['text'].upper()
-        # Creating a proper response
-        response = {'cap-text': cap_text}
-        # return the response as JSON
-        return jsonify(response)
+def get_chunk(stream_id:str, chunk_id:str):
+    data = {'Data':'010101010101'}
+    return data
+
+
+# The endpoint of our flask app
+
+@app.route(rule="/Get_data", methods=["GET", "POST"])
+def handle_request():
+    _rnd = random.random()
+    print(_rnd)
+    if _rnd >= 0.7:
+        data = request.get_json()
+        chunk_id = data["CHUNK_ID"]
+        stream_id = data["STREAM_ID"]
+        Data = get_chunk(stream_id, chunk_id)
+        print(f"requested: stream_id:{stream_id}, chunk_id: {chunk_id}")
+        return json.dumps(Data['Data'])
+    else:
+        r = Response()
+        r.status_code = 500
+        return r
 
 @app.before_request
 def before_request_func():
     print("before_request executing!")
 
+
 @app.after_request
 def after_request_func(response):
     print("after_request executing!")
     return response
+
 
 @app.route("/init", methods=["GET", "POST"])
 def on_start_up():
@@ -78,32 +87,23 @@ def on_start_up():
 
 
 
-# def Connect_To_InfluxDB(host:str, port:int, username:str, password:str, databasename:str):
-#     client = InfluxDBClient(host=host, port=port, username=username,
-#                             password = password, ssl=True, verify_ssl=True)
-#     client.switch_database('CDN')
-#     json_body = {
-#         "measurement" : tablename,
-#         "tags": {}
-#         "time": "2018-03-30T8:02:00Z",
-#         "fields": {"duration":129}
-#     }
+CACHE = {}
 
+if __name__ == "__main2__":
 
-# pass python object to flask:
-#https://stackoverflow.com/questions/14860007/pass-another-object-to-the-main-flask-application
+    CACHE = LRUCache(maxsize=10)
 
-def create_app(ms:Micro_service):
-
-
-    return app
-
+    for i in range(10):
+        for j in range(10):
+            a = CACHE.__setitem__(f"{i+j}",i+j)
+            print(f"{i} {j}", a, CACHE)
 
 # Running the API
-if __name__ == "__main__2":
+if __name__ == "__main__3":
 
 
-    ms = Micro_service.Micro_Service()
+    ms = Micro_service.Micro_service()
+
     app.config['my_ms_provider'] = ms
 
     host = ms.Get_my_ip_address()
@@ -114,3 +114,9 @@ if __name__ == "__main__2":
 
     print(app.config['my_host'],app.config['my_port'])
     app.run(debug=True, host=host, port=port)
+
+# Running the API
+if __name__ == "__main__":
+
+    port=5000
+    app.run(debug=True, port=port)
