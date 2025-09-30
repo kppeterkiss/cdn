@@ -14,7 +14,7 @@ import asyncio
 
 SYM_REQ = {}
 SYM_CHUNK_REQ = {}
-
+CHNUK_LENGTH_s = 2
 
 async def send_request( measurement, ms, headers, Get_data, message, max_probe_n):
     LoadBalancer_URL = Get_Load_Balancers_URL(measurement, ms)
@@ -28,6 +28,7 @@ async def send_request( measurement, ms, headers, Get_data, message, max_probe_n
                 break
             else:
                 i = i+1
+                print(f"Response status code: {response.status}, index: {i}")
 
 
 def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:dict, max_probe_n, ms:Micro_service):
@@ -75,8 +76,8 @@ def chop_request(sim_end_dt:datetime) -> dict:
 
         j=0
         while _dt < trsh_dt:
-            SYM_CHUNK_REQ[f"req_{i}"] = {"stream_id":str_id, 'chunk_id':j ,'start_time':_dt, 'duration':5}
-            _dt = _dt + timedelta(seconds=5)
+            SYM_CHUNK_REQ[f"req_{i}"] = {"stream_id":str_id, 'chunk_id':j ,'start_time':_dt, 'duration':CHNUK_LENGTH_s}
+            _dt = _dt + timedelta(seconds=CHNUK_LENGTH_s)
             j = j + 1
             i=i+1
     return SYM_CHUNK_REQ

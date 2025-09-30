@@ -1,10 +1,11 @@
-
-from microservice import Micro_service
+import Micro_service
 import requests
 import json
 import sys
 from flask import Flask, request
 import os
+from power_profile import power_profile
+import random
 
 CACHE = {}
 STORAGE = {}
@@ -23,6 +24,7 @@ def Select_Deliverer(mes) -> str:
 @app.route("/Get_data", methods=["GET", "POST"])    # external call from Deliverer.
 def get_data():
 
+    pp = app.config['my_power_profile']
     ms = app.config['my_ms_provider']
     my_host = app.config['my_host']
     my_port = app.config['my_port']
@@ -32,14 +34,22 @@ def get_data():
     token = os.environ.get("INFLUXDB_TOKEN")
     influx_DB_url = app.config['Influx_DB_URL']
 
-    #client = InfluxDBClient3(url=app.config['Influx_DB_URL'], token=token)
+    pp.inc_act_req_num()
+
+    #client = InfluxDBClient(url=app.config['Influx_DB_URL'], token=token, org='ELTE',
+    #                        username='cdn', password='Lippike1982')
 
     ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Datarequest got from user on URL {requestor_URL}") # USER
 
-    data = request.get_json()
-    chunk_id = data["CHUNK_ID"]
-    stream_id = data["STREAM_ID"]
-    print(f"request data (U): stream_id: {stream_id}, chunk_id: {chunk_id}")
+    _rnd = random.Random()
+    if _rnd > 0.95:                 # 5% chance of lost request, status code = 500
+        return Response(status=500)
+    else:
+
+        data = request.get_json()
+        chunk_id = data["CHUNK_ID"]
+        stream_id = data["STREAM_ID"]
+        print(f"request data (U): stream_id: {stream_id}, chunk_id: {chunk_id}")
 
     ms.Log_Info( f"{my_host}:{my_port}", TYPE,
                 f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
@@ -59,6 +69,8 @@ def get_data():
     ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Got respond from deliverer on URL: {Deliverer_URL}")
     ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Send respond to user on URL {requestor_URL}")
     print(f"sending data (L): stream_id: {stream_id}, chunk_id: {chunk_id}")
+    ms.Log_Consumption( f"{host}:{port}", TYPE, pp.get_act_cons_w(), pp.get_act_load_perc())
+    pp.dec_act_req_num()
     return response.text
 
 
@@ -74,8 +86,10 @@ if __name__ == "__main__":
         influx_DB_url = sys.argv[1]
 
     ms = Micro_service.Micro_service()
+    pp = power_profile()
 
     app.config['my_ms_provider'] = ms
+    app.config['my_power_profile'] = pp
 
     host = ms.Get_my_ip_address()
     app.config['my_host'] = host
@@ -90,5 +104,6 @@ if __name__ == "__main__":
     app.config['Influx_DB_URL'] = influx_DB_url
 
     ms.Log_Info( f"{host}:{port}", TYPE, f"Register self as Active Service")
-    ms.Register_Active_Service_Into_DB( f'{host}:{port}', TYPE, 1)
+    ms.Register_Active_Service_Into_DB(influx_DB_url, f'{host}:{port}', TYPE, 1)
+    ms.Log_Consumption(f"{host}:{port}",TYPE,pp.get_act_cons_w(),pp.get_act_load_perc())
     app.run(debug=True, host=host, port=port)
