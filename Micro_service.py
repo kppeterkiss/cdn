@@ -78,6 +78,39 @@ class Micro_service:
                     }
         write_api.write(bucket=bucket, record=json_body, org='ELTE')
 
+        # TODO: A környezeti változókba betenni a token, név, jelszó értéket
+
+
+    def Log_Consumption(self, Influx_db_url: str, my_url: str, type: str, cons_w: float, load_perc:float):
+
+        token = os.environ.get("INFLUXDB_TOKEN")
+        measurement = 'Consumption_Load'
+        bucket = "CDN"
+        timezone = "Europe/Budapest"
+
+        client = InfluxDBClient(url=Influx_db_url, org='ELTE',
+                                username='cdn', password='Lippike1982')
+
+        write_api = client.write_api(write_options=SYNCHRONOUS)
+
+        json_body = {
+            "measurement": measurement,
+            "tags":
+                {
+                    'Host': my_url,
+                    'Type': type
+                },
+            "time": datetime.datetime.now(pytz.timezone(timezone)),
+            "fields":
+                {
+                    "consumption(W)": float(cons_w),
+                    "load(%)": float(load_perc)
+                }
+        }
+
+        write_api.write(bucket=bucket, record=json_body, org='ELTE')
+
+
     def Query_Services_URL(self,client, bucket, measurement:str, type:str):
         query_api = client.query_api()
 
@@ -91,4 +124,3 @@ class Micro_service:
 
         tables = query_api.query(query_text)
         return tables[0].records[0].values["Host"]
-
