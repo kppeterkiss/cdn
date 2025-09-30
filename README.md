@@ -100,7 +100,7 @@ rm -r
 Last Value Cache: Using the Last Value Cache to return the most recent values?
 
 
-# conect to influx that runs in compose:
+# connect to influx that runs in compose:
 
 http://127.0.0.1:8181 -ok
 http://localhost:8181 -ok  
@@ -109,3 +109,14 @@ http://0.0.0.0:8181 - fail
 #connect to influx that runs in container:
 
 todo
+
+
+# to kubernetes:
+https://kompose.io/installation/
+
+https://kubernetes.io/docs/tasks/configure-pod-container/translate-compose-kubernetes/
+
+```kompose convert```
+
+
+

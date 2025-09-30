@@ -1,11 +1,13 @@
 import json
+#import pandas
 from time import sleep
 
-from influxdb_client import InfluxDBClient
-from influxdb_client.client.write_api import SYNCHRONOUS
+from influxdb_client_3 import InfluxDBClient3, Point
 
 import socket
 import os, datetime, pytz
+
+from pandas.io.sql import table_exists
 
 
 class Micro_service:
@@ -19,40 +21,65 @@ class Micro_service:
             d=json.load(f)
             print("setting INFLUXDB_TOKEN ->", d['token'])
             os.environ["INFLUXDB_TOKEN"] = d['token']
+        self.client=None
 
 
 
-    def check_DB_Health(self,Influx_db_url:str) -> bool:
+    def check_DB_Health(self,Influx_db_url:str,db:str="CDN") -> bool:
         #token="apiv3_bUkzmjxXF6zW4E6J-3syy9nxP3td39mZP99j9Aja_fDCI47bpEB_uIaI-OS0G8Xwygq2t0zpkhcFLCS3fcNPpg"
         #client = InfluxDBClient(url=Influx_db_url, token=token )
-        client = InfluxDBClient(url=Influx_db_url, token=os.environ.get("INFLUXDB_TOKEN"))
+        self.client = InfluxDBClient3(host=Influx_db_url, token=os.environ.get("INFLUXDB_TOKEN"),database=db)
         for trial in range(3):
             print(f"Influx Connection Trial {trial+1}")
-            if client.ping():
-                client.__del__()
+            if self.client.get_server_version():
+                #self.client.__del__()
                 return True
             sleep(3)
 
-        client.__del__()
+        self.client.__del__()
         return False
+    '''
+    import docker
 
+    def get_container_ip(container_name):
+        client = docker.from_env()
+        container = client.containers.get(container_name)
+        ip_address = container.attrs['NetworkSettings']['IPAddress']
+        return ip_address
+    '''
+
+    #print(get_container_ip("your_container_name"))
     def Get_my_ip_address(self):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
         return s.getsockname()[0]
-
     # TODO: A környezeti változókba betenni a token, név, jelszó értéket
-    def Register_Active_Service_Into_DB(self,Influx_db_url:str, my_url: str, type:str, active:int):
+    def Register_Active_Service_Into_DB(self, my_url: str, type:str, active:int):
 
-        token = os.environ.get("INFLUXDB_TOKEN")
+        #token = os.environ.get("INFLUXDB_TOKEN")
         measurement = 'Active_Service'
 
         bucket = "CDN"
 
         timezone = "Europe/Budapest"
 
-        client = InfluxDBClient(url=Influx_db_url, token = token)
-
+        #client = InfluxDBClient3(url=Influx_db_url, token = token)
+        point = (Point(measurement).tag("Type", type)
+                 .tag("Host", my_url)
+                 .time(datetime.datetime.now(pytz.timezone(timezone)))
+                 .field("Active",active))
+        retry = 10
+        i = 0
+        while i<retry:
+            try:
+                self.client.write(point)
+                print(f'Service {type} registered: {my_url}')
+                break
+            except Exception as e:
+                print(f'Registering service failed {e}.')
+                i+=1
+                print(f'Registering service retry: {i}/{retry}.')
+        '''
         write_api = client.write_api(write_options=SYNCHRONOUS)
 
         json_body = {
@@ -65,17 +92,23 @@ class Micro_service:
             "fields":
                 {"Active": active}
         }
-        write_api.write(bucket=bucket, record=json_body, org='ELTE')
-
+        write_api.write(bucket=bucket, record=json_body)
+        '''
     # TODO: A környezeti változókba betenni a token, név, jelszó értéket
-    def Log_Info(self,Influx_db_url:str, my_url: str, type:str, message:str):
-        token = os.environ.get("INFLUXDB_TOKEN")
+    def Log_Info(self, my_url: str, type:str, message:str):
+        #token = os.environ.get("INFLUXDB_TOKEN")
         measurement = 'LogInfo'
-        bucket = "CDN"
+        #bucket = "CDN"
         timezone = "Europe/Budapest"
 
-        client = InfluxDBClient(url=Influx_db_url,token=token)
+        #client = InfluxDBClient3(url=Influx_db_url,token=token,database=bucket)
+        point = (Point(measurement).tag("Type", type)
+                 .tag("Host", my_url)
+                 .time(datetime.datetime.now(pytz.timezone(timezone)))
+                 .field("Message", message))
 
+        self.client.write(point)
+        ''' 
         write_api = client.write_api(write_options=SYNCHRONOUS)
 
         json_body = {
@@ -92,18 +125,40 @@ class Micro_service:
                         }
                     }
         write_api.write(bucket=bucket, record=json_body, org='ELTE')
+        '''
 
-    def Query_Services_URL(self,client, bucket, measurement:str, type:str):
-        query_api = client.query_api()
+    def is_running_in_docker(self):
+        return os.path.exists('/.dockerenv')
 
+    def Query_Services_URL(self, measurement:str, type:str):
         start = "1970-01-01T00:00:00Z"
         stop = "2261-05-29T00:00:00Z"
+        '''
+        query_api = client.query_api()
+
+       
 
         query_text = f'from(bucket:"{bucket}")\
         |> range(start: {start}, stop: {stop})\
         |> filter(fn:(r) => r._measurement == "{measurement}")\
         |> filter(fn:(r) => r.Type == "{type}")'
+        '''
 
-        tables = query_api.query(query_text)
-        return tables[0].records[0].values["Host"]
+        sql_query=f'SELECT * FROM "{measurement}" WHERE "Type" = \'{type}\' AND time >= \'{start}\' AND time <= \'{stop}\''
+        retry=10
+        i=0
+        while i<retry:
+            table = self.client.query(query=sql_query, language="sql",mode='pandas')
+            if not table.empty:
+                break
+            print(f"waiting for pop ... retry{i}")
+            datetime.time.sleep(1)
+            i+=1
+
+        if table.empty:
+            print(f"no service {type} found.")
+            exit(1)
+
+        #tables = query_api.query(sql_query)
+        return table.iloc[0]['Host']
 

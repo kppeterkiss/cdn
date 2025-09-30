@@ -24,19 +24,19 @@ def Get_Data():
     requestor_URL = f"http://{request.remote_addr}"
     influx_DB_url = app.config['Influx_DB_URL']
 
-    ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Datarequest got from fetcher on URL {requestor_URL}:5001")
+    ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Datarequest got from fetcher on URL {requestor_URL}:5001")
 
 
     data = request.get_json()
     chunk_id = data["CHUNK_ID"]
     stream_id = data["STREAM_ID"]
     print(f"request  data (F): stream_id: {stream_id}, chunk_id: {chunk_id}")
-    ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
+    ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
 
-    ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Get Data for response!")
+    ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Get Data for response!")
     Data = get_chunk(stream_id,chunk_id)
 
-    ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send response to fetcher on URL: {requestor_URL}:5001")
+    ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Send response to fetcher on URL: {requestor_URL}:5001")
     print(f"sending data (O): stream_id: {stream_id}, chunk_id: {chunk_id}")
     return json.dumps(Data['Data'])
 
@@ -66,14 +66,14 @@ if __name__ == "__main__":
     port=5000
     app.config['my_port'] = port
 
-    if not ms.check_DB_Health(influx_DB_url):
+    if not ms.check_DB_Health(Influx_db_url=influx_DB_url):
         print(f"My URL: {host}:{port}, My TYPE: {TYPE}, Message: Unable to reach Influx DB on URL: {influx_DB_url}")
         exit(2)
 
     app.config['Influx_DB_URL']=influx_DB_url
     # Influx DB's URL is valid, communication SUCCESFULL.
 
-    ms.Log_Info(influx_DB_url, f"{host}:{port}", TYPE, f"Register self as Active Service")
-    ms.Register_Active_Service_Into_DB(influx_DB_url, f'{host}:{port}', TYPE,1)
+    ms.Log_Info( f"{host}:{port}", TYPE, f"Register self as Active Service")
+    ms.Register_Active_Service_Into_DB( f'{host}:{port}', TYPE,1)
 
     app.run(debug=True, host=host, port=port)

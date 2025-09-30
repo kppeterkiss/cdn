@@ -30,6 +30,7 @@ services:
         source: ./admin_token.json
         target: /var/lib/influxdb3/admin_token.json
 
+
   origin:
     build:
       context: ./

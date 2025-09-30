@@ -1,4 +1,6 @@
-influxdb_client
+influxdb3-python
 flask
 pytz
 requests
+aiohttp
+pandas

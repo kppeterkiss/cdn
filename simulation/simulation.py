@@ -1,8 +1,8 @@
-import Micro_service
+from microservice import Micro_service
 import requests
 import json
 import sys
-from influxdb_client import InfluxDBClient
+#from influxdb_client_3 import InfluxDBClient3
 import os
 import random
 import csv
@@ -16,25 +16,26 @@ SYM_REQ = {}
 SYM_CHUNK_REQ = {}
 
 
-async def send_request(client, bucket, measurement, ms, headers, Get_data, message, max_probe_n):
-    LoadBalancer_URL = Get_Load_Balancers_URL(client, bucket, measurement, ms)
+async def send_request( measurement, ms, headers, Get_data, message, max_probe_n):
+    LoadBalancer_URL = Get_Load_Balancers_URL(measurement, ms)
+    print('Load balancer url: ',LoadBalancer_URL)
     i = 0
     async with aiohttp.ClientSession() as session:
         while i < max_probe_n:
             response = await session.post(url=f"http://{LoadBalancer_URL}{Get_data}", data=json.dumps(message), headers=headers)
             if response.status == 200:
-                print(response.text)
+                print('Response from LB ->',response.text)
                 break
             else:
                 i = i+1
 
 
 def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:dict, max_probe_n, ms:Micro_service):
-    token = os.environ.get("INFLUXDB_TOKEN")
-    client = InfluxDBClient(url=influx_DB_url, token=token, org='ELTE',
-                            username='cdn', password='Lippike1982')
+    #token = os.environ.get("INFLUXDB_TOKEN")
     measurement = 'Active_Service'
-    bucket = "CDN"
+    #bucket = "CDN"
+    #client = InfluxDBClient3(url=influx_DB_url, token=token,database=bucket)
+
 
     headers = {'Content-type': 'application/json'}
     Get_data = "/Get_data"
@@ -54,7 +55,7 @@ def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:d
                             'CHUNK_ID': int(_tmp[i]['chunk_id'])
                 }
                 print(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
-                asyncio.run(send_request(client, bucket, measurement, ms, headers, Get_data, message, max_probe_n))
+                asyncio.run(send_request( measurement, ms, headers, Get_data, message, max_probe_n))
                 print(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
                 time.sleep(1/10)
 
@@ -81,8 +82,8 @@ def chop_request(sim_end_dt:datetime) -> dict:
     return SYM_CHUNK_REQ
 
 
-def Get_Load_Balancers_URL(client,bucket,mes, ms) -> str:
-    url = ms.Query_Services_URL(client,bucket,mes,'L')
+def Get_Load_Balancers_URL(mes, ms) -> str:
+    url = ms.Query_Services_URL(mes,'L')
     return url
 
 
@@ -96,11 +97,11 @@ if __name__ == "__main__":
 
     influx_DB_url = sys.argv[1]
     token = os.environ.get("INFLUXDB_TOKEN")
-    client = InfluxDBClient(url=influx_DB_url, token=token, org='ELTE', username='cdn', password='Lippike1982')
     measurement = 'Active_Service'
-    bucket = "CDN"
+    #bucket = "CDN"
+    #client = InfluxDBClient3(url=influx_DB_url, token=token,database=bucket)
+
     max_probe_n = 10
-    ms = Micro_service.Micro_service()
 
     try:
         sim_start_dt = datetime.strptime(str(sys.argv[2]).split('.')[0],format)
@@ -110,9 +111,12 @@ if __name__ == "__main__":
         sys.exit(2)
 
     ms = Micro_service.Micro_service()
+    if not ms.check_DB_Health(Influx_db_url=influx_DB_url):
+        print(f"Simulation - db health check , Message: Unable to reach Influx DB on URL: {influx_DB_url}")
+        exit(2)
 
     read_lines = 0
-    max_line=100
+    max_line=10
 
     with open('tv_viewing_data.csv',mode='r') as source_file:
         reader = csv.reader(source_file,)

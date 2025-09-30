@@ -3,16 +3,15 @@ from microservice import Micro_service
 import requests
 import json
 import sys
-from influxdb_client import InfluxDBClient
 import os
 
 # Initiating a Flask application
 app = Flask(__name__)
 TYPE = 'F'
 
-def Get_Origins_URL(client,bucket,mes) -> str:
+def Get_Origins_URL(mes) -> str:
     ms = app.config['my_ms_provider']
-    url = ms.Query_Services_URL(client,bucket,mes,'O')
+    url = ms.Query_Services_URL(mes,'O')
     return url
 
 @app.route("/Get_data", methods=["GET", "POST"])
@@ -26,22 +25,22 @@ def Fetch_Data():
     token = os.environ.get("INFLUXDB_TOKEN")
     influx_DB_url = app.config['Influx_DB_URL']
 
-    client = InfluxDBClient(url=app.config['Influx_DB_URL'], token=token, org='ELTE',
-                            username='cdn', password='Lippike1982')
+    #client = InfluxDBClient(url=app.config['Influx_DB_URL'], token=token, org='ELTE',
+    #                        username='cdn', password='Lippike1982')
 
-    ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Datarequest got from acquierer on URL {requestor_URL}:5002")
+    ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Datarequest got from acquierer on URL {requestor_URL}:5002")
 
     data = request.get_json()
     chunk_id = data["CHUNK_ID"]
     stream_id = data["STREAM_ID"]
     print(f"request data (A): stream_id: {stream_id}, chunk_id: {chunk_id}")
-    ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
+    ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Get stream_id {stream_id} and chunk_id {chunk_id} from request")
 
 
-    Origin_URL = Get_Origins_URL(client,bucket,measurement)
-    ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Got origin's URL: {Origin_URL}")
+    Origin_URL = Get_Origins_URL(measurement)
+    ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Got origin's URL: {Origin_URL}")
 
-    ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send request to Origin to URL: {Origin_URL}")
+    ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Send request to Origin to URL: {Origin_URL}")
     Get_data = "/Get_data"
     headers = {'Content-type': 'application/json'}
     message = {'URL':ms.Get_my_ip_address(),
@@ -50,8 +49,8 @@ def Fetch_Data():
     print(f"request data (F): stream_id: {stream_id}, chunk_id: {chunk_id}")
     response = requests.post(url=f"http://{Origin_URL}{Get_data}", data=json.dumps(message), headers=headers)
     print(f"receive data (F): stream_id: {stream_id}, chunk_id: {chunk_id}")
-    ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Got respond from Origin on URL: {Origin_URL}")
-    ms.Log_Info(influx_DB_url, f"{my_host}:{my_port}", TYPE, f"Send respond to acquierer on URL {requestor_URL}:5002")
+    ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Got respond from Origin on URL: {Origin_URL}")
+    ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Send respond to acquierer on URL {requestor_URL}:5002")
     print(f"sending data (F): stream_id: {stream_id}, chunk_id: {chunk_id}")
     return response.text
 
@@ -78,14 +77,14 @@ if __name__ == "__main__":
     port=5001
     app.config['my_port'] = port
 
-    if not ms.check_DB_Health(influx_DB_url):
+    if not ms.check_DB_Health(Influx_db_url=influx_DB_url):
         print(f"My URL: {host}:{port}, My TYPE: {TYPE}, Message: Unable to reach Influx DB on URL: {influx_DB_url}")
         exit(2)
 
     app.config['Influx_DB_URL']=influx_DB_url
     # Influx DB's URL is valid, communication SUCCESFULL.
 
-    ms.Log_Info(influx_DB_url, f"{host}:{port}", TYPE, f"Register self as Active Service")
-    ms.Register_Active_Service_Into_DB(influx_DB_url, f'{host}:{port}', TYPE,1)
+    ms.Log_Info( f"{host}:{port}", TYPE, f"Register self as Active Service")
+    ms.Register_Active_Service_Into_DB( f'{host}:{port}', TYPE,1)
     app.run(debug=True, host=host, port=5001)
 

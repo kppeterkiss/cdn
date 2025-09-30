@@ -1,5 +1,6 @@
-influxdb_client
+influxdb3-python
 flask
 pytz
 requests
 cachetools
+pandas
