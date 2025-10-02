@@ -1,10 +1,10 @@
-import Micro_service
+from microservice import Micro_service
 import requests
 import json
 import sys
-from flask import Flask, request
+from flask import Flask, request, Response
 import os
-from power_profile import power_profile
+from microservice.power_profile import power_profile
 import random
 
 CACHE = {}
@@ -42,8 +42,8 @@ def get_data():
     ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Datarequest got from user on URL {requestor_URL}") # USER
 
     _rnd = random.Random()
-    if _rnd > 0.95:                 # 5% chance of lost request, status code = 500
-        return Response(status=500)
+    if _rnd.random() > 0.95:                 # 5% chance of lost request, status code = 500
+        return Response("{'Message':'Simulated lost request'}", status=500, mimetype='application/json')
     else:
 
         data = request.get_json()
@@ -69,7 +69,7 @@ def get_data():
     ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Got respond from deliverer on URL: {Deliverer_URL}")
     ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Send respond to user on URL {requestor_URL}")
     print(f"sending data (L): stream_id: {stream_id}, chunk_id: {chunk_id}")
-    ms.Log_Consumption( f"{host}:{port}", TYPE, pp.get_act_cons_w(), pp.get_act_load_perc())
+    ms.Log_Consumption(f"{host}:{port}", TYPE, pp.get_act_cons_w(), pp.get_act_load_perc())
     pp.dec_act_req_num()
     return response.text
 
@@ -104,6 +104,6 @@ if __name__ == "__main__":
     app.config['Influx_DB_URL'] = influx_DB_url
 
     ms.Log_Info( f"{host}:{port}", TYPE, f"Register self as Active Service")
-    ms.Register_Active_Service_Into_DB(influx_DB_url, f'{host}:{port}', TYPE, 1)
+    ms.Register_Active_Service_Into_DB( f'{host}:{port}', TYPE, 1)
     ms.Log_Consumption(f"{host}:{port}",TYPE,pp.get_act_cons_w(),pp.get_act_load_perc())
     app.run(debug=True, host=host, port=port)

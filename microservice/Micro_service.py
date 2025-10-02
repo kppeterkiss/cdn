@@ -31,10 +31,14 @@ class Micro_service:
         self.client = InfluxDBClient3(host=Influx_db_url, token=os.environ.get("INFLUXDB_TOKEN"),database=db)
         for trial in range(3):
             print(f"Influx Connection Trial {trial+1}")
-            if self.client.get_server_version():
-                #self.client.__del__()
-                return True
-            sleep(3)
+            try:
+                if self.client.get_server_version():
+                    #self.client.__del__()
+                    return True
+            except Exception as e:
+                print(f"InfluxDB connection failed: {e}")
+                print(f"InfluxDB connection retry in 3 seconds")
+                sleep(3)
 
         self.client.__del__()
         return False
@@ -94,6 +98,44 @@ class Micro_service:
         }
         write_api.write(bucket=bucket, record=json_body)
         '''
+
+    def Log_Consumption(self,  my_url: str, type: str, cons_w: float, load_perc:float):
+
+        token = os.environ.get("INFLUXDB_TOKEN")
+        measurement = 'Consumption_Load'
+        bucket = "CDN"
+        timezone = "Europe/Budapest"
+        '''
+        client = InfluxDBClient(url=Influx_db_url, org='ELTE',
+                                username='cdn', password='Lippike1982')
+
+        write_api = client.write_api(write_options=SYNCHRONOUS)
+
+        json_body = {
+            "measurement": measurement,
+            "tags":
+                {
+                    'Host': my_url,
+                    'Type': type
+                },
+            "time": datetime.datetime.now(pytz.timezone(timezone)),
+            "fields":
+                {
+                    "consumption(W)": float(cons_w),
+                    "load(%)": float(load_perc)
+                }
+        }
+
+        write_api.write(bucket=bucket, record=json_body, org='ELTE')
+        '''
+        point = (Point(measurement).tag("Type", type)
+                 .tag("Host", my_url)
+                 .time(datetime.datetime.now(pytz.timezone(timezone)))
+                 .field("consumption(W)", float(cons_w))
+                 .field("load(%)", float(load_perc)))
+
+        self.client.write(point)
+
     # TODO: A környezeti változókba betenni a token, név, jelszó értéket
     def Log_Info(self, my_url: str, type:str, message:str):
         #token = os.environ.get("INFLUXDB_TOKEN")

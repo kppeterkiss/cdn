@@ -1,9 +1,8 @@
 from flask import Flask, request
 from microservice import Micro_service
-import requests
 import json
 import sys
-from power_profile import power_profile
+from microservice.power_profile import power_profile
 import time
 
 # Initiating a Flask application
@@ -84,6 +83,6 @@ if __name__ == "__main__":
     # Influx DB's URL is valid, communication SUCCESFULL.
 
     ms.Log_Info( f"{host}:{port}", TYPE, f"Register self as Active Service")
-    ms.Register_Active_Service_Into_DB(influx_DB_url, f'{host}:{port}', TYPE,1)
+    ms.Register_Active_Service_Into_DB( f'{host}:{port}', TYPE,1)
     ms.Log_Consumption(f"{host}:{port}",TYPE,pp.get_act_cons_w(),pp.get_act_load_perc())
     app.run(debug=True, host=host, port=port)

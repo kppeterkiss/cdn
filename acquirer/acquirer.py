@@ -3,10 +3,9 @@ import requests
 import json
 import sys
 from flask import Flask, request
-from influxdb_client import InfluxDBClient
 import os
-from cachetools import LRUCache, LFUCache
-from power_profile import power_profile
+from cachetools import LFUCache
+from microservice.power_profile import power_profile
 
 CACHE = {}
 STORAGE = {}
@@ -108,7 +107,7 @@ def get_data():
     data = CACHE[key]
     ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Send respond to deliverer on URL {requestor_URL}:5003")
     print(f"sending data (A): stream_id: {stream_id}, chunk_id: {chunk_id}")
-    ms.Log_Consumption(influx_DB_url, f"{host}:{port}", TYPE, pp.get_act_cons_w(), pp.get_act_load_perc())
+    ms.Log_Consumption( f"{host}:{port}", TYPE, pp.get_act_cons_w(), pp.get_act_load_perc())
     pp.dec_act_req_num()
     return data
 

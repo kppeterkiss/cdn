@@ -3,9 +3,8 @@ from microservice import Micro_service
 import requests
 import json
 import sys
-from influxdb_client import InfluxDBClient
 import os
-from power_profile import power_profile
+from microservice.power_profile import power_profile
 
 # Initiating a Flask application
 app = Flask(__name__)
@@ -34,7 +33,6 @@ def Fetch_Data():
     #                        username='cdn', password='Lippike1982')
     pp.inc_act_req_num()
 
-   QFDR4
     ms.Log_Info( f"{my_host}:{my_port}", TYPE, f"Datarequest got from loadbalancer on URL: {requestor_URL}:5004")
 
     Acquierer_URL = Get_Acquierers_URL(measurement)

@@ -1,3 +1,5 @@
+from time import sleep
+
 from microservice import Micro_service
 import requests
 import json
@@ -22,13 +24,20 @@ async def send_request( measurement, ms, headers, Get_data, message, max_probe_n
     i = 0
     async with aiohttp.ClientSession() as session:
         while i < max_probe_n:
-            response = await session.post(url=f"http://{LoadBalancer_URL}{Get_data}", data=json.dumps(message), headers=headers)
-            if response.status == 200:
-                print('Response from LB ->',response.text)
-                break
-            else:
-                i = i+1
-                print(f"Response status code: {response.status}, index: {i}")
+            print(f"Request index: {i}")
+            try:
+                response = await session.post(url=f"http://{LoadBalancer_URL}{Get_data}", data=json.dumps(message), headers=headers)
+                if response.status == 200:
+                    print('Response from LB ->',response.text)
+                    break
+                else:
+                    i = i+1
+                    print(f"Response status code: {response.status}, index: {i}")
+            except Exception as e:
+                print(f"Connection error: Exception: {e}")
+                print(f"Connection error: retry in 3 seconds")
+                sleep(3)
+                i=i+1
 
 
 def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:dict, max_probe_n, ms:Micro_service):
