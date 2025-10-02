@@ -1,5 +1,5 @@
 # compose.yaml
-name: sdn
+name: cdn
 services:
 
 
@@ -29,7 +29,33 @@ services:
       - type: bind
         source: ./admin_token.json
         target: /var/lib/influxdb3/admin_token.json
-
+  explorer:
+    image: influxdata/influxdb3-ui
+    container_name: influxdb3-explorer
+    pull_policy: always
+    command: [ "--mode=admin" ]
+    ports:
+      - "8888:80"
+    volumes:
+      - ./db/influxdb3-explorer/db:/db:rw
+      - ./db/influxdb3-explorer/config:/app-root/config:ro
+      - ./db/influxdb3-explorer/ssl:/etc/nginx/ssl:ro
+    environment:
+      # TODO check this
+      SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:-changeme123456789012345678901234}
+    #restart: unless-stopped
+    depends_on:
+      - influxdb3-core
+  grafana:
+    image: grafana/grafana-enterprise
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./db/grafana-storage:/var/lib/grafana
+    depends_on:
+      - influxdb3-core
 
   origin:
     build:

@@ -46,6 +46,14 @@ services:
     #restart: unless-stopped
     depends_on:
       - influxdb3-core
+  grafana:
+    image: grafana/grafana-enterprise
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./db/grafana-storage:/var/lib/grafana
 
   origin:
     build:
