@@ -1,5 +1,5 @@
 # compose.yaml
-name: sdn
+name: cdn
 services:
 
 
@@ -54,13 +54,15 @@ services:
       - '3000:3000'
     volumes:
       - ./db/grafana-storage:/var/lib/grafana
+    depends_on:
+      - influxdb3-core
 
   origin:
     build:
       context: ./
       dockerfile: ./origin/Dockerfile
     depends_on:
-      - influxdb3-core
+      - grafana
   fetcher:
     build:
       context: ./

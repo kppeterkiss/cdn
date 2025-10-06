@@ -1,0 +1,53 @@
+
+# compose.yaml
+name: cdn-simulation
+
+networks:
+    simulation-network:
+      name: simulation-network
+      external: true
+
+
+
+services:
+  origin:
+    container_name: origin
+    image: registry.hub.docker.com/kppeterkiss/cdn-origin
+    networks:
+      - simulation-network
+  fetcher:
+    container_name: fetcher
+    image: registry.hub.docker.com/kppeterkiss/cdn-fetcher
+    networks:
+      - simulation-network
+    depends_on:
+      - origin
+  acquirer:
+    container_name: acquirer
+    image: registry.hub.docker.com/kppeterkiss/cdn-acquirer
+    networks:
+      - simulation-network
+    depends_on:
+      - fetcher
+  deliverer:
+    container_name: deliverer
+    image: registry.hub.docker.com/kppeterkiss/cdn-deliverer
+    networks:
+      - simulation-network
+    depends_on:
+      - acquirer
+  load_balancer:
+    container_name: load_balancer
+    image: registry.hub.docker.com/kppeterkiss/cdn-load_balancer
+    networks:
+      - simulation-network
+    depends_on:
+      - deliverer
+
+  simulation:
+    container_name: simulation
+    image: registry.hub.docker.com/kppeterkiss/cdn-simulation
+    networks:
+      - simulation-network
+    depends_on:
+      - load_balancer

@@ -40,7 +40,7 @@ class Micro_service:
                 print(f"InfluxDB connection retry in 3 seconds")
                 sleep(3)
 
-        self.client.__del__()
+        del self.client
         return False
     '''
     import docker

@@ -118,5 +118,8 @@ https://kubernetes.io/docs/tasks/configure-pod-container/translate-compose-kuber
 
 ```kompose convert```
 
+# separated yml-s
 
+```docker compose -f monitor-compose.yml up```
+```docker compose -f simulation-compose.yml up```
 

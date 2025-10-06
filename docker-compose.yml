@@ -62,7 +62,7 @@ services:
       context: ./
       dockerfile: ./origin/Dockerfile
     depends_on:
-      - influxdb3-core
+      - grafana
   fetcher:
     build:
       context: ./
