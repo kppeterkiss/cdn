@@ -123,3 +123,23 @@ https://kubernetes.io/docs/tasks/configure-pod-container/translate-compose-kuber
 ```docker compose -f monitor-compose.yml up```
 ```docker compose -f simulation-compose.yml up```
 
+#server:
+
+```UID=$(id -u) GID=$(id -g) docker-compose up```
+```UID=$(id -u) GID=$(id -g) docker compose -f monitor-compose.yml up```
+# port forwarding
+```ssh -R 8080:localhost:80 public.example.com```
+ssh -R 8888:localhost:8888 ubuntu@192.168.176.65
+
+
+temporary name rsolution failure:
+
+
+get the dns server on ubuntu:
+``` cat /etc/resolv.conf```
+(https://stackoverflow.com/questions/24151129/network-calls-fail-during-image-build-on-corporate-network)
+```sudo nano /etc/default/docker```
+```sudo service docker restart```
+ 127.0.0.53
+
+check ports on win: netstat -a | findstr :[port_no]

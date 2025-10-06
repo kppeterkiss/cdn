@@ -190,12 +190,18 @@ class Micro_service:
         retry=10
         i=0
         while i<retry:
-            table = self.client.query(query=sql_query, language="sql",mode='pandas')
-            if not table.empty:
-                break
-            print(f"waiting for pop ... retry{i}")
-            datetime.time.sleep(1)
+            try:
+                table = self.client.query(query=sql_query, language="sql",mode='pandas')
+                if not table.empty:
+                    break
+                print(f"waiting for pop ... retry{i}")
+            except Exception as e:
+                print(f"Query failed: {e}")
+            sleep(3)
             i+=1
+        if i==retry:
+            print(f"Stack failed... retry limit reached.")
+            exit(1)
 
         if table.empty:
             print(f"no service {type} found.")
