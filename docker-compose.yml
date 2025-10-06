@@ -6,6 +6,7 @@ services:
   influxdb3-core:
     container_name: influxdb3-core
     image: influxdb:3-core
+    user: "${UID}:${GID}"
     ports:
       #- '127.0.0.1:8181:8181'
       - '8181:8181'
@@ -32,6 +33,7 @@ services:
   explorer:
     image: influxdata/influxdb3-ui
     container_name: influxdb3-explorer
+    user: "${UID}:${GID}"
     pull_policy: always
     command: [ "--mode=admin" ]
     ports:
@@ -48,6 +50,7 @@ services:
       - influxdb3-core
   grafana:
     image: grafana/grafana-enterprise
+    user: "${UID}:${GID}"
     container_name: grafana
     restart: unless-stopped
     ports:
