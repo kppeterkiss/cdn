@@ -1,5 +1,9 @@
 # compose.yaml
 name: cdn
+networks:
+  sim:
+    driver: bridge
+
 services:
 
 
@@ -30,6 +34,8 @@ services:
       - type: bind
         source: ./admin_token.json
         target: /var/lib/influxdb3/admin_token.json
+    networks:
+      - sim
   explorer:
     image: influxdata/influxdb3-ui
     container_name: influxdb3-explorer
@@ -46,6 +52,8 @@ services:
       # TODO check this
       SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:-changeme123456789012345678901234}
     #restart: unless-stopped
+    networks:
+    -  sim
     depends_on:
       - influxdb3-core
   grafana:
@@ -57,6 +65,8 @@ services:
       - '3000:3000'
     volumes:
       - ./db/grafana-storage:/var/lib/grafana
+    networks:
+      - sim
     depends_on:
       - influxdb3-core
 
@@ -64,30 +74,41 @@ services:
     build:
       context: ./
       dockerfile: ./origin/Dockerfile
+    networks:
+      - sim
     depends_on:
       - grafana
   fetcher:
     build:
       context: ./
       dockerfile: ./fetcher/Dockerfile
+    networks:
+      - sim
     depends_on:
       - origin
   acquirer:
     build:
       context: ./
       dockerfile: ./acquirer/Dockerfile
+    networks:
+      - sim
     depends_on:
       - fetcher
   deliverer:
     build:
       context: ./
       dockerfile: ./deliverer/Dockerfile
+    networks:
+      - sim
     depends_on:
       - acquirer
   load_balancer:
     build:
       context: ./
       dockerfile: ./load_balancer/Dockerfile
+    networks:
+      - sim
+
     depends_on:
       - deliverer
 
@@ -95,5 +116,7 @@ services:
     build:
       context: ./
       dockerfile: ./simulation/Dockerfile
+    networks:
+      - sim
     depends_on:
       - load_balancer
