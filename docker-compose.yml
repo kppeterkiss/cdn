@@ -118,5 +118,10 @@ services:
       dockerfile: ./simulation/Dockerfile
     networks:
       - sim
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+      - 127.0.0.11
     depends_on:
       - load_balancer
+
