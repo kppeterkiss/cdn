@@ -9,8 +9,6 @@ networks:
 
 
 services:
-
-
   influxdb3-core:
     container_name: influxdb3-core
     image: influxdb:3-core
