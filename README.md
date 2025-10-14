@@ -169,8 +169,16 @@ Generated requests based on real data distribution:
 
 Technical details:
 - async call for each requests from ```user``` to ```load_balancer```
-- $400W$ base consumption of each service, $0.025W$ for each requests
+
 - $0$ cache size for each services apart from ```acquierer```.
+
+# Energy (linear) modell:
+- idle comsumption 400 W --> load 0%
+- Max throughput 16250 MB/s
+- HD film mbps --> 1,92 sec chunk = 1,68Mb
+- Max simultan request handling: 16250 / 1,68 = 9672 pcs.
+- Number of Actually handled requests (_n)
+- load = _n/9672*100.
 
 # v2
 
