@@ -129,12 +129,13 @@ simulation->loadbalancer->delieverer->acquirerer->fetcher->origin
 ![Simulation v1](./docs/cdn_v1.png "v1 architecture")
 
 ## Simulation:
-Generated requests based on real data distribution
+Generated requests based on real data distribution:
     1. read request:
         - structure of data: <stream id> <play time in sec> <start datetime> 
                             ['3';'685';'2024-05-15 18:20:04.12']
                             ['8';'2061';'2024-05-15 18:20:03.00']
         - volume of data: 10000 lines
+        
     2. chunk requests:
         - req_0 {'stream_id':3, 'chunk_id':0, 'st':'2024-05-15 18:20:04', 'dur':2}
         - req_1 {'stream_id':3, 'chunk_id':1, 'st':'2024-05-15 18:20:06', 'dur':2}
@@ -165,7 +166,6 @@ Generated requests based on real data distribution
 
 ![Explorer connection](./docs/iflux-explorer-docker.png "Explorer connection")
 
-# TODO - DANI: rendben van?
 Technical details:
 - async call for each requests from ```user``` to ```load_balancer```
 - $400W$ base consumption of each service, $0.025W$ for each requests
@@ -176,7 +176,6 @@ Technical details:
 Planned development:
 - consistent hashing (?)
 
-# TODO Dani: kis magyarázat
 - Load Balancing
     - introduce distance matrix, for handling multiple units / Pops
 
