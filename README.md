@@ -170,20 +170,21 @@ Planned development:
 - Load Balancing
     - introduce distance matrix, for handling multiple units / Pops
 
-
 - Content profiling – if needed
-
+    - separate live stream, and VOD
+    - categorize VOD according to popularity
 
 - Sim. Of Time passage
-
+    - base version introduced
+    - need more complex solution?
 
 - Visualization of sim.
-
-
-- Replay os sim. Based on logs
-
+    - base version introduced
+    - intr. of handling multiple pops.
 
 - CDN DT Documentation
+    - Developers documentation
+    - system design
 
 Techical:
 
