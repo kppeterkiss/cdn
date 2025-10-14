@@ -157,9 +157,9 @@ Generated requests based on real data distribution ([])
 
 # TODO - DANI: rendben van?
 Technical details:
-- async call for each requests from ```load_balancer``` to ```origin```
-- $400W$ base consumption of each service, $0.01W$ for each requests
-- $0$ cache size for each services apart from ```origin```
+- async call for each requests from ```user``` to ```load_balancer```
+- $400W$ base consumption of each service, $0.025W$ for each requests
+- $0$ cache size for each services apart from ```acquierer```.
 
 # v2
 
@@ -167,7 +167,7 @@ Planned development:
 - consistent hashing (?)
 
 # TODO Dani: kis magyarázat
-- Load Balancing
+- Load Balancing 
 
 
 - Content profiling – if needed
