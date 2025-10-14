@@ -147,11 +147,12 @@ Generated requests based on real data distribution:
     3. execute simulation:
         - set actual time = simulation start
         - set end time = simulation start + simulation duration
+ 
             - loop
-                - send all requests isynchronously starting at actual time to Load Balancer
+                - send all requests asynchronously where 'st' = actual time to Load Balancer
                 - actual time = actual time + 1 s
                 - loop while actual time < end time
-            
+        
 
     
 ## Run simulation
@@ -196,12 +197,13 @@ Technical details:
 Planned development:
 - consistent hashing (?)
 
+- Change simulation 
+    - change request sending
+          - from serial asynchronous
+          - to paralell asynchronous
+
 - Load Balancing
     - introduce distance matrix, for handling multiple units / Pops
-
-- Content profiling – if needed
-    - separate live stream, and VOD
-    - categorize VOD according to popularity
 
 - Sim. Of Time passage
     - base version introduced
@@ -210,10 +212,16 @@ Planned development:
 - Visualization of sim.
     - base version introduced
     - intr. of handling multiple pops.
+    - introduce simulated time if possible (?)
 
 - CDN DT Documentation
     - Developers documentation
     - system design
+
+- Content profiling – if needed
+    - separate live stream, and VOD
+    - categorize VOD according to popularity
+
 
 Techical:
 
