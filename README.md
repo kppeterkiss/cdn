@@ -130,10 +130,11 @@ simulation->loadbalancer->delieverer->acquirerer->fetcher->origin
 
 ## Simulation:
 Generated requests based on real data distribution:
+
     1. read request:
         - structure of data: <stream id> <play time in sec> <start datetime> 
-                            ['3';'685';'2024-05-15 18:20:04.12']
-                            ['8';'2061';'2024-05-15 18:20:03.00']
+                            - ['3';'685';'2024-05-15 18:20:04.12']
+                            - ['8';'2061';'2024-05-15 18:20:03.00']
         - volume of data: 10000 lines
         
     2. chunk requests:
