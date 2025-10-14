@@ -25,7 +25,7 @@ How do we monitor **user patters**?
 - cpu for serving proportional to requests served
 - memory - proportional to chached content
 
-![content distribution](docs/cdn_data_assignment.png "content distribution")
+![content distribution](docs/cdn_data_assignment.png)
 
 
 ## Optimization targets 
