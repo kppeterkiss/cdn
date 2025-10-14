@@ -129,8 +129,18 @@ simulation->loadbalancer->delieverer->acquirerer->fetcher->origin
 ![Simulation v1](./docs/cdn_v1.png "v1 architecture")
 
 ## Simulation:
-Generated requests based on real data distribution ([])
-
+Generated requests based on real data distribution
+    1. read request:
+        - structure of data: <stream id> <play time in sec> <start datetime> 
+                            ['3';'685';'2024-05-15 18:20:04.12']
+                            ['8';'2061';'2024-05-15 18:20:03.00']
+        - volume of data: 10000 lines
+    2. chunk requests:
+        - req_0 {'stream_id':3, 'chunk_id':0, 'st':'2024-05-15 18:20:04', 'dur':2}
+        - req_1 {'stream_id':3, 'chunk_id':1, 'st':'2024-05-15 18:20:06', 'dur':2}
+        - req_2 {'stream_id':8, 'chunk_id':0, 'st':'2024-05-15 18:20:03', 'dur':2}
+        - req_3 {'stream_id':8, 'chunk_id':1, 'st':'2024-05-15 18:20:05', 'dur':2}
+        - ...
 
 ## Run simulation
 (on server) tunneling out port 3000 for Grafana:
