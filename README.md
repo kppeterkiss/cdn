@@ -144,6 +144,16 @@ Generated requests based on real data distribution:
         - req_3 {'stream_id':8, 'chunk_id':1, 'st':'2024-05-15 18:20:05', 'dur':2}
         - ...
 
+    3. execute simulation:
+        - set actual time = simulation start
+        - set end time = simulation start + simulation duration
+            - loop
+                - send all requests isynchronously starting at actual time to Load Balancer
+                - actual time = actual time + 1 s
+                - loop while actual time < end time
+            
+
+    
 ## Run simulation
 (on server) tunneling out port 3000 for Grafana:
 - ``` ssh -L 3000:127.0.0.1:3000 ubuntu@192.168.176.65```
