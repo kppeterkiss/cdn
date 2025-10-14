@@ -175,10 +175,10 @@ Technical details:
 # Energy (linear) modell:
 - idle comsumption 400 W --> load 0%
 - Max throughput 16250 MB/s
-- HD film mbps --> 1,92 sec chunk = 1,68Mb
+- HD film 7 mbps --> 1,92 sec chunk = 1,68Mb
 - Max simultan request handling: 16250 / 1,68 = 9672 pcs.
-- Number of Actually handled requests (_n)
-- load = _n/9672*100.
+- Current load MB = Number of Actually handled requests * 1,68
+- load = Current load MB/100.
 
 # v2
 
