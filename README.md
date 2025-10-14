@@ -167,7 +167,8 @@ Planned development:
 - consistent hashing (?)
 
 # TODO Dani: kis magyarázat
-- Load Balancing 
+- Load Balancing
+    - introduce distance matrix, for handling multiple units / Pops
 
 
 - Content profiling – if needed
