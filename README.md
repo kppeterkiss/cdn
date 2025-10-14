@@ -1,168 +1,124 @@
 # CDN_DT
 ELTE - DT - CDN - Digital Twin Repository
 
-** data simulation** 
-- 
+## data simulation 
+- generated based on real data
+- how watches what for how long?
 
+How do we monitor **user patters**?
+- customer ip address is known
+    
+- **client side logging**:
+    yubora streaming player connected to cdn - agent consumes the event what appears in the player= what happend on the client side
+- **server side logging - user profiles**:
+
+  - how do we combine that data? ip address - gdp->pivate data
+
+  - hashing is not enough:   *hashcat* cracks sha hashed values
+
+  - session id - for each session identifier
+
+  - ip address might be used for enrichement then they have to throw away
+
+## Costs of CDN
 2 main factor of expenses:
 - cpu for serving proportional to requests served
 - memory - proportional to chached content
 
-![content distribution](./docs/cdn_data_assignment.png "content distribution")
+![content distribution](docs/cdn_data_assignment.png "content distribution")
 
 
 ## Optimization targets 
-- maximize Cache Hit Ratio
+- maximize Cache Hit Ratio - UX
 - regarding cpu time-can be approximated by served requests, potentially serve bytes
 - and some cost for memory
- cost for UX??? when we need to move data
-multi
-![multi tartget opt](./docs/cdn_multiopt.png "multi tartget opt")
+### Caching 
+- **content eviction only**, for each requests that cannot be served locally, content is downloaded
+
+- long tail exponentially decaying function describes the popularity of contents
+
+- each levels of the service stack serves larger number of requests 
+
+- cpu for serving more content in first layer less it needs to be served from second layer - so in 2nd less CPU
+
+
+![multi tartget opt](docs/cdn_multiopt.png "multi tartget opt")
 
 
 
-## caching methods 
-- content eviction?
+
+## Communication
+### Networking
+
+- what kind of throughput traffic needed 
 
 
-![]
-
-long tail exp decay function
-
-each level  keeps larger 
-
-cpu for serving more content in first layer less it needs to be served from second layer - so in 2nd less CPU
-
-## Questions:
-- Would per pop separate optimization different customers make sense?
-- 
+- parallel ```delievrers``` the same content
 
 
-cost function changes over time..
-
-what kind of throughput traffic needed 
+- **consistent hashing** for the second layer (```deliverer```->```aquirer```), route from first layer to 
 
 
-parrallel caches/ servers are the same content
-
-
-consisitent hashing for the second layer, route from first layer to 
-
-
-Network distance
+- **Network distance** and **load balancing** to find delieverer
 
 
 telegram measurements regarding the 
 
-
-ux-cdn for tv service not standard c-cdn
-video file over http?
-why? not designed for that, not optimal:
-- no setwork protocols firewalls etc needed - it always work
-
-
+### Data delievery
+- ux- cdn for tv service not standard c-cdn
+- video file over http?
+- why? not designed for that, not optimal:
+  - no network protocols firewalls etc needed - it always work
 
 
-compressions
-full frame - then only the difference are encoded
+
+### compression 
+  - full frame - then only the difference are encoded - for example - soccer 50 frame per socket - but green most of the time encoder guys
+
+  - dependent frames
+
+  - it makes sense to refresh the full frame time to time it get lost often
 
 
-dependent frames
-
-it makes sense to refresh the full frame time to time it get lost often
-
-
-http: we download stuff
-packeging after encoding
+  -http: we download stuff
+packaging after encoding
 combine those frames into mp4 file
 
 
-we have to wait untile encoding do
+- we have to wait untile encoding done
 
+**Channel restrictions: Adative Bitrate (ABR)**
 
-latency why oacking -live stream 10 sec behind 1.92n fragment lentght
+![Adaptive bitrate](docs/cdn_abr.png "multi tartget opt")
+- available bandwidht of customer might change
+if drops for short time it can be briged: 3 frames are downloaded in advance
 
-8 second latency
-
-
-logs are too big - need to wrok with them on ES servers
-
-availbel bandwidgt of customer might change 
-
-
-if drops for short time er can brige it 3 frames in advance
-
-
-time to serve is higher or close to  1.92s that is problematic
-
-ABR- adative bitrate 
-
-![Adaptive bitrate](./docs/cdn_abr.png "multi tartget opt")
-
-
-1.7 MB 1 fragment more or less
+- $1.7 MB$ 1 fragment more or less
 
 - encoded the same time for smaller and smaller resolution- smaller fragments-if bandwidth is down
-  - 7 mbs
-  - 5
-  - 3
+  - $7 mbs$
+  - $5 mbs$ 
+  - $3 mbs$
+  - $1 mbs$
   store all of them inn exchange
 
-
-
-in logs can be seemef if they change the resolution
-1
-
-profile
-
-soccer 50 frame per socket - but green mosz of the time encoder guys
-
-
-customer ip address is known 
-
-what kind of Network issues-  wfigure out what happened 
-
-http tcp are used
-
-client side logging?
-player knows available bw
-
-yubora sreaming player connected to cdn - agent consumes the event what appears in the player= what happend on the client side
-
-how do we combine that data? ip address - gdpr rpivate data
-
-session id - fpor each session identifier
-
-sha-  hashcat crack hashed values
-
-
-user profile
-ip is for enrichement then they have to throw away
-user
+- in logs can be seen if they change the resolution
 
 
 
-dmc System(?) encription authentication
-unicast vs multicast
+### latency
+ - why is it important? -live stream $10s$ behind $1.92s$ fragment lentght
+
+  - 8 second latency
+
+ - if time to serve is higher or close to $1.92s$ that is problematic
+
+### logging
+
+logs are too big - need to work with them on ES servers
 
 
  
-load balancing: maintain a sliding window for served requests - gives  load
-
-
-so we load all the services by type
-distribute the hash function from influx - all the deliverer uses this
-
-routing consistent hashing at 
-
-
-Distribution of pops
-per pop separate optimization different customers--
-
-
-
-
-
 
 # v1
 
@@ -199,10 +155,17 @@ Generated requests based on real data distribution ([])
 
 ![Explorer connection](./docs/iflux-explorer-docker.png "Explorer connection")
 
-
-
+# TODO - DANI: rendben van?
+Technical details:
+- async call for each requests from ```load_balancer``` to ```origin```
+- $400W$ base consumption of each service, $0.01W$ for each requests
+- $0$ cache size for each services apart from ```origin```
 
 # v2
+
+Planned development:
+- consistent hashing (?)
+
 # TODO Dani: kis magyarázat
 - Load Balancing
 
@@ -221,9 +184,14 @@ Generated requests based on real data distribution ([])
 
 - CDN DT Documentation
 
+Techical:
+
+- **docker swarm/kubernetes** - multiple instances of the same services
+- adding **memory capacity** to the services
+- 
 
 
-# Local development
+# NOTES - Local development
 ## prerequiste:
 
 - [Docker desktop](https://docs.docker.com/desktop/)
@@ -256,8 +224,8 @@ check if deployment created:
 ```kubectl get deployments```
 
 
-# CDN-DT
-#influx:
+
+## influx:
 
 
 
@@ -314,7 +282,7 @@ build  from dockerfile in folder, and copy from root with giving context```docke
 ## clean up/reset
 rm -r 
 
-# TODO
+## ?
 Last Value Cache: Using the Last Value Cache to return the most recent values?
 
 
