@@ -197,10 +197,10 @@ Technical details:
 Planned development:
 - consistent hashing (?)
 
-- Change simulation 
+- Change simulation
     - change request sending
-          - from serial asynchronous
-          - to paralell asynchronous
+        - from serial asynchronous
+        - to paralell asynchronous
 
 - Load Balancing
     - introduce distance matrix, for handling multiple units / Pops
