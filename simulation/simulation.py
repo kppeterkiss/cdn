@@ -26,13 +26,17 @@ async def send_request( measurement, ms, headers, Get_data, message, max_probe_n
         while i < max_probe_n:
             print(f"Request index: {i}")
             try:
-                response = await session.post(url=f"http://{LoadBalancer_URL}{Get_data}", data=json.dumps(message), headers=headers)
-                if response.status == 200:
+
+                response = requests.get(url=f"http://{LoadBalancer_URL}/get_data",params=message)
+                print(response.status_code)  # prints 200 if successful
+                print(response.content)  # prints the content of the response
+                #response = await session.post(url=f"http://{LoadBalancer_URL}{Get_data}", data=json.dumps(message), headers=headers)
+                if response.status_code == 200:
                     print('Response from LB ->',response.text)
                     break
                 else:
                     i = i+1
-                    print(f"Response status code: {response.status}, index: {i}")
+                    print(f"Response status code: {response.status_code}, index: {i}")
             except Exception as e:
                 print(f"Connection error: Exception: {e}")
                 print(f"Connection error: retry in 3 seconds")

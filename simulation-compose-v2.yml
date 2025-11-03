@@ -1,0 +1,55 @@
+
+# compose.yaml
+name: cdn-simulation
+
+networks:
+    simulation-network:
+      name: simulation-network
+      external: true
+
+
+
+services:
+  origin:
+    container_name: origin
+    image: kppeterkiss/cdn-cache-server
+    command:
+      - python -m cdn_cache.CacheServer
+    networks:
+      - simulation-network
+  fetcher:
+    container_name: fetcher
+    image: kppeterkiss/cdn-fetcher
+    networks:
+      - simulation-network
+    depends_on:
+      - origin
+  acquirer:
+    container_name: acquirer
+    image: kppeterkiss/cdn-acquirer
+    networks:
+      - simulation-network
+    depends_on:
+      - fetcher
+  deliverer:
+    container_name: deliverer
+    image: kppeterkiss/cdn-deliverer
+    networks:
+      - simulation-network
+    depends_on:
+      - acquirer
+  load_balancer:
+    container_name: load_balancer
+    image: kppeterkiss/cdn-load_balancer
+    networks:
+      - simulation-network
+    depends_on:
+      - deliverer
+
+  simulation:
+    container_name: simulation
+    image: kppeterkiss/cdn-simulation
+    networks:
+      - simulation-network
+    depends_on:
+      - load_balancer

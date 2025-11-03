@@ -194,17 +194,26 @@ Technical details:
 
 # v2
 
-Planned development:
+Generalization:
+ - integrate prediction engine
+ - abstraction of node:
+   - general task - something like producer, consumer,transmitter/processor
+   - dependency graphs - depends on what service
+   - abstraction for request processes
+
+Planned development - status:
 - consistent hashing (?)
+  - *status done*
 
 - Change simulation
     - change request sending
         - from serial asynchronous
         - to paralell asynchronous
+    - *status: -TODO*
 
 - Load Balancing
     - introduce distance matrix, for handling multiple units / Pops
-
+    - *status: eucledian distance*
 - Sim. Of Time passage
     - base version introduced
     - need more complex solution?

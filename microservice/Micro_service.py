@@ -70,7 +70,7 @@ class Micro_service:
         #client = InfluxDBClient3(url=Influx_db_url, token = token)
         point = (Point(measurement).tag("Type", type)
                  .tag("Host", my_url)
-                 .time(datetime.datetime.now(pytz.timezone(timezone)))
+                 .time(datetime.datetime.now())
                  .field("Active",active))
         retry = 10
         i = 0
@@ -130,7 +130,7 @@ class Micro_service:
         '''
         point = (Point(measurement).tag("Type", type)
                  .tag("Host", my_url)
-                 .time(datetime.datetime.now(pytz.timezone(timezone)))
+                 .time(datetime.datetime.now())
                  .field("consumption(W)", float(cons_w))
                  .field("load(%)", float(load_perc)))
 
@@ -146,7 +146,7 @@ class Micro_service:
         #client = InfluxDBClient3(url=Influx_db_url,token=token,database=bucket)
         point = (Point(measurement).tag("Type", type)
                  .tag("Host", my_url)
-                 .time(datetime.datetime.now(pytz.timezone(timezone)))
+                 .time(datetime.datetime.now())
                  .field("Message", message))
 
         self.client.write(point)
@@ -175,6 +175,9 @@ class Micro_service:
     def Query_Services_URL(self, measurement:str, type:str):
         start = "1970-01-01T00:00:00Z"
         stop = "2261-05-29T00:00:00Z"
+        now = datetime.datetime.now(datetime.timezone.utc)
+        stop = (now + datetime.timedelta(hours=3)).isoformat()
+        start = (now - datetime.timedelta(hours=3)).isoformat()
         '''
         query_api = client.query_api()
 

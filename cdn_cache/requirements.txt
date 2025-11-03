@@ -1,0 +1,8 @@
+influxdb3-python
+flask
+pytz
+requests
+cachetools
+pandas
+flask_apscheduler
+
