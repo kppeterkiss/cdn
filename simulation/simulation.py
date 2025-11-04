@@ -12,14 +12,14 @@ from datetime import datetime, timedelta
 import time
 import aiohttp
 import asyncio
+#import pandas as pd
 
 
 SYM_REQ = {}
 SYM_CHUNK_REQ = {}
 CHNUK_LENGTH_s = 2
 
-async def send_request( measurement, ms, headers, Get_data, message, max_probe_n):
-    LoadBalancer_URL = Get_Load_Balancers_URL(measurement, ms)
+async def send_request(LoadBalancer_URL, measurement, ms, headers, Get_data, message, max_probe_n):
     print('Load balancer url: ',LoadBalancer_URL)
     i = 0
     async with aiohttp.ClientSession() as session:
@@ -45,8 +45,9 @@ async def send_request( measurement, ms, headers, Get_data, message, max_probe_n
 
 
 def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:dict, max_probe_n, ms:Micro_service):
-    #token = os.environ.get("INFLUXDB_TOKEN")
-    measurement = 'Active_Service'
+    """running simulation:  """
+    # TODO should be queried more often if we want to prepare for changing set of services
+
     #bucket = "CDN"
     #client = InfluxDBClient3(url=influx_DB_url, token=token,database=bucket)
 
@@ -64,12 +65,13 @@ def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:d
         if len(_tmp) > 0:
             for i in range(len(_tmp)):
                 message = {
-                            'URL': ms.Get_my_ip_address(),
+                            #'URL': ms.Get_my_ip_address(),
                             'STREAM_ID': int(_tmp[i]['stream_id']),
                             'CHUNK_ID': int(_tmp[i]['chunk_id'])
                 }
+                lb=_tmp[i]['lb']
                 print(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
-                asyncio.run(send_request( measurement, ms, headers, Get_data, message, max_probe_n))
+                asyncio.run(send_request(lb, measurement, ms, headers, Get_data, message, max_probe_n))
                 print(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
                 time.sleep(1/10)
 
@@ -78,6 +80,8 @@ def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:d
 
 def chop_request(sim_end_dt:datetime) -> dict:
     i,j = 0,0
+    measurement = 'Active_Service'
+    LoadBalancers = Get_Load_Balancers_URL(measurement, ms)
 
     for key,value in SYM_REQ.items():
         st_dt = value['start_time']
@@ -87,9 +91,16 @@ def chop_request(sim_end_dt:datetime) -> dict:
         trsh_dt = min(end_dt,sim_end_dt)
         _dt = st_dt
 
+        def get_closest_lb_addr(u, x, y):
+            u['Distance'] = (x - u['x']) ** 2 + (y - u['y']) ** 2
+            addr = u.loc[u['Distance'].idxmin()]['Host']
+            return addr
+        # find the closest load_balancer per session
+        load_balancer_host =get_closest_lb_addr(LoadBalancers,value["x"],value["y"])
+
         j=0
         while _dt < trsh_dt:
-            SYM_CHUNK_REQ[f"req_{i}"] = {"stream_id":str_id, 'chunk_id':j ,'start_time':_dt, 'duration':CHNUK_LENGTH_s}
+            SYM_CHUNK_REQ[f"req_{i}"] = {"stream_id":str_id, 'chunk_id':j ,'start_time':_dt, 'duration':CHNUK_LENGTH_s,"x":value["x"],"y":value["y"],"lb":load_balancer_host}
             _dt = _dt + timedelta(seconds=CHNUK_LENGTH_s)
             j = j + 1
             i=i+1
@@ -97,9 +108,14 @@ def chop_request(sim_end_dt:datetime) -> dict:
 
 
 def Get_Load_Balancers_URL(mes, ms) -> str:
-    url = ms.Query_Services_URL(mes,'L')
-    return url
+    """ we query all the available load_balancers"""
+    lb_s = ms.Query_Services_URL(mes,'L')
+    return lb_s
 
+def get_random_coordinates():
+    x=random.uniform(-100,100)
+    y=random.uniform(-100,100)
+    return x,y
 
 if __name__ == "__main__":
 
@@ -132,13 +148,18 @@ if __name__ == "__main__":
     read_lines = 0
     max_line=10
 
+    locations={}
+
     with open('tv_viewing_data.csv',mode='r') as source_file:
         reader = csv.reader(source_file,)
         next(reader, None)
         for row in reader:
+            #assign random coordinates for each entry
+            # TODO might be changing when client in on the move
+            x,y=get_random_coordinates()
             cons_start_dt = datetime.strptime(str(row[2]).split('.')[0], '%Y-%m-%d %H:%M:%S')
             if  sim_start_dt<= cons_start_dt <= sim_end_dt and read_lines < max_line:
-                SYM_REQ[f"data_{read_lines}"] = {"stream_id":int(row[0]), 'playtime':int(row[1]),'start_time':cons_start_dt}
+                SYM_REQ[f"data_{read_lines}"] = {"stream_id":int(row[0]), 'playtime':int(row[1]),'start_time':cons_start_dt,"x":x,"y":y}
                 read_lines =read_lines+1
 
     SYM_CHUNK_REQ = chop_request(sim_end_dt)

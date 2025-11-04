@@ -9,12 +9,12 @@ How do we monitor **user patters**?
 - customer ip address is known
     
 - **client side logging**:
-    yubora streaming player connected to cdn - agent consumes the event what appears in the player= what happend on the client side
+    yubora streaming player connected to cdn - agent consumes the event what appears in the player= what happened on the client side
 - **server side logging - user profiles**:
 
   - how do we combine that data? ip address - gdp->pivate data
 
-  - hashing is not enough:   *hashcat* cracks sha hashed values
+  - hashing is not enough:  *hashcat* cracks sha hashed values
 
   - session id - for each session identifier
 
@@ -196,14 +196,16 @@ Technical details:
 
 Generalization:
  - integrate prediction engine
+   - *status: TBD*
  - abstraction of node:
    - general task - something like producer, consumer,transmitter/processor
    - dependency graphs - depends on what service
    - abstraction for request processes
+   - *status: more or less ok, but other use cases are needed*
 
 Planned development - status:
-- consistent hashing (?)
-  - *status done*
+- consistent hashing (caching?)
+  - *status: done*
 
 - Change simulation
     - change request sending
@@ -213,10 +215,11 @@ Planned development - status:
 
 - Load Balancing
     - introduce distance matrix, for handling multiple units / Pops
-    - *status: eucledian distance*
+    - *status: Euclidean distance done*
 - Sim. Of Time passage
     - base version introduced
     - need more complex solution?
+    - *status: TBD do we really need it*
 
 - Visualization of sim.
     - base version introduced
@@ -236,7 +239,8 @@ Techical:
 
 - **docker swarm/kubernetes** - multiple instances of the same services
 - adding **memory capacity** to the services
-- 
+- single container/code for all the cdn servers
+- logic decoupled from Flask app in order to run simulations (without actual http communication, microservices, docker etc) 
 
 
 # NOTES - Local development

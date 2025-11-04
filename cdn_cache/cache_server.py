@@ -34,31 +34,50 @@ def hash_dict(d):
     return hashlib.sha256(str(sorted_items).encode()).hexdigest()
 
 
-class ConnectionStub:
-    def __init__(self, url):
-        logger.log(logging.INFO,f"connection stub created for {url}")
-        self.url=url
-    def get_data(self,key):
-        response = requests.get(f"http://{self.url}/get_data", params=key)
-        return response.text
-
 class RequestRouter:
+    """class that implements routing logic for upstream services.
+    It pulls the list of upstream services belonging to the same service stack instance (for example cdn pop),
+     and maintains all the upstream services.
+     Implemented routing methods:
+     - find closest service -based on Euclidean distence
+     - Consistent caching"""
+    def get_xy(self,loc_str):
+        """translates coordinate string '(x,y)' into float coordinates(2D)"""
+        loc_a=[float(num) for num in loc_str.replace("(","").replace(")","").split(",")]
+        return loc_a[0],loc_a[1]
+
     def __init__(self, **kwargs):
+        """cretion of the router:
+        - add location of the router from CL arguments, or- if they are not present from the location of the FIRST upstream service.
+            If it does not have upstream - that is it is an 'origin' and did not get coordinates as CL parameters they are set to (0,0)
+        - Instantiation a consistent hashing object, and adding all upstream services to it."""
         self.routing_method=kwargs['upstream_routing']
         self.upstream_type=kwargs['upstream_service_type']
         self.client=kwargs['client']
-        self.x, self.y = random.uniform(-100, 100), random.uniform(-100, 100)
         self.upstreams=self.get_upsteams()
+        self.x=0.0
+        self.y=0.0
+        if kwargs["location"] is not None:
+            self.x, self.y= self.get_xy(kwargs["location"])
+        elif kwargs['service_type'] != "origin":
+                x=self.upstreams.loc[0]["x"]
+                y=self.upstreams.loc[0]["y"]
+
         self.consistent_hashing=ConsistentHashing()
         self.consistent_hashing.update_nodes(self.upstreams["Host"].to_list())
 
     def update_upstream(self):
+        """updating the upstream services TODO periodical update for service stack resilience"""
         logger.log(logging.INFO, "updating upstream...")
         u=self.get_upsteams()
         with threading.Lock():
             self.upstreams=u
             self.consistent_hashing.update_nodes(self.upstreams["Host"].to_list())
     def get_upsteams(self):
+            """
+            :return:
+            pd.Dataframe of upstream service data.
+            """
             # Use a lock to ensure thread safety
             if self.upstream_type is None:
                 return None
@@ -100,7 +119,11 @@ class RequestRouter:
             """
             return table.drop_duplicates()
 
+
+
+
     def get_data(self,key):
+        """Requests data from the appropriate service"""
         with threading.Lock():
             u=self.upstreams.copy()
         if self.routing_method=="closest":
@@ -115,6 +138,7 @@ class RequestRouter:
 
 import random
 class NService:
+    """The Flask base class for microservices. Tries to be abstract enough. It has a 'service' attribute that implements logic itself."""
 
     def __init__(self,**kwargs):
         print("Current working directory:", os.getcwd())
@@ -179,13 +203,13 @@ class NService:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
         return s.getsockname()[0]
-
     def  register_service(self):
 
         #token = os.environ.get("INFLUXDB_TOKEN")
         measurement = 'Active_Service'
 
         bucket = "CDN"
+
         if self.service_type=="origin":
             x=0.0
             y=0.0
@@ -220,13 +244,18 @@ class NService:
                 i+=1
                 print(f'Registering service retry: {i}/{retry}.')
 
-    def get_upsteam_router(self):
-        return RequestRouter(self.upstream_type)
+    #def get_upsteam_router(self):
+    #    return RequestRouter(self.upstream_type)
 
 
 class CacheServer:
+    """Implementation of core cache service
+    Cache service needs to have a simple get method, that returns data belonging to a specified key.
+    An abstract chache server implementation, that contains reference to a router object, which is responsible for finding the appropriate
+    upstream services to forward requests in case it cannot answer on its own,
+    """
     def __init__(self, **kwargs):
-        #self.x, self.y = random.uniform(-100, 100), random.uniform(-100, 100)
+        """Instantiationg RequestRouter object and Cache object (latter based on CL parameters) """
         self.origin=kwargs['service_type']=='origin'
         self.pop_id=kwargs['pop_id']
         if not self.origin:
@@ -239,10 +268,14 @@ class CacheServer:
             case _ :
                 self.cache = LFUCache(maxsize=640 * 1024, getsizeof=len)
 
-#@cached(cache=self.cache, lock=Lock())
+    #@cached(cache=self.cache, lock=Lock())
     #@cachetools.cachedmethod(operator.attrgetter('cache'))
     @instrumented_cache
     def get_data(self,key):
+        """.
+        The decorator wraps the get method in a cache object, that checks if the requested object is cached. If so it returns that,
+        otherwise passes it directly to UpstreamRouter object that is responsible for querying data from upstream services
+"""
         logger.info(f"Request received {key}")
         if self.origin:
             return "data"
@@ -261,7 +294,6 @@ class CacheServer:
 
 
 
-# for local test run:
 
 
 # Instantiate and run the server
@@ -272,17 +304,18 @@ if __name__ == '__main__':
     parser.add_argument("--influx_path", type=str, help="Address of influx server",default="127.0.0.1:8181")
     parser.add_argument("--service_type", type=str, help="Type of service to be created",default="origin")
     parser.add_argument("--port", type=str, help="Port for the service",default="5000")
-    parser.add_argument("--cache_type", type=str, help="Type of chaching",default=None)
+    parser.add_argument("--cache_type", type=str, help="Type of caching",default=None)
     parser.add_argument("--upstream_service_type", type=str, help="Type of the service to forward requests to.",default=None)
     parser.add_argument("--upstream_routing", type=str, help="Way to rout requests.('closest' or 'hashing')",default="closest")
     parser.add_argument("--pop_id", type=str, help="Id of pop to which the service belongs to",default="1")
+    parser.add_argument("--location", type=str, help="Location of the service (for example '(12.0,1.0)')",default=None)
 
     # Parse the arguments
     args = parser.parse_args()
     server = NService(**vars(args))
-    scheduler = APScheduler()
+    #scheduler = APScheduler()
     #scheduler.add_job(id = 'Update upstream services', func=server.upstream_router.update_upstream, trigger="interval", seconds=10)
-    scheduler.add_job(id = 'Register service', func=server.register_service, trigger="interval", seconds=10)
+    #scheduler.add_job(id = 'Register service', func=server.register_service, trigger="interval", seconds=10)
     #scheduler.start()
     #schedule.every(10).seconds.do(server.upstream_router.update_upstream)  # Schedule every 5 seconds
     #schedule.every(10).seconds.do(server.register_service)  # Schedule every 5 seconds

@@ -211,5 +211,6 @@ class Micro_service:
             exit(1)
 
         #tables = query_api.query(sql_query)
-        return table.iloc[0]['Host']
+        return table
+
 
