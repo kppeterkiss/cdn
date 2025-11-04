@@ -41,7 +41,8 @@ class RequestRouter:
      Implemented routing methods:
      - find closest service -based on Euclidean distence
      - Consistent caching"""
-    def get_xy(self,loc_str):
+    @staticmethod
+    def get_xy(loc_str):
         """translates coordinate string '(x,y)' into float coordinates(2D)"""
         loc_a=[float(num) for num in loc_str.replace("(","").replace(")","").split(",")]
         return loc_a[0],loc_a[1]
@@ -62,8 +63,8 @@ class RequestRouter:
         if kwargs["location"] is not None:
             self.x, self.y= self.get_xy(kwargs["location"])
         elif kwargs['service_type'] != "origin":
-                x=self.upstreams.loc[0]["x"]
-                y=self.upstreams.loc[0]["y"]
+                self.x=self.upstreams.loc[0]["x"]
+                self.y=self.upstreams.loc[0]["y"]
 
         self.consistent_hashing=ConsistentHashing()
         self.consistent_hashing.update_nodes(self.upstreams["Host"].to_list())
@@ -129,7 +130,7 @@ class RequestRouter:
         with threading.Lock():
             u=self.upstreams.copy()
         if self.routing_method=="closest":
-            u['Distance']=(self.x-u['x'])**2+(self.y-u['y'])**2
+            u['Distance']=((self.x-u['x'])**2)+((self.y-u['y'])**2)
             addr = u.loc[u['Distance'].idxmin()]['Host']
         elif self.routing_method=="hashing":
             addr=self.consistent_hashing.get_node(hash_dict(key))
@@ -211,13 +212,14 @@ class NService:
         measurement = 'Active_Service'
 
         bucket = "CDN"
-
+        # TODO ugly..0
         if self.service_type=="origin":
-            x=0.0
-            y=0.0
+            x=self.service.x
+            y=self.service.y
         else:
             x=self.service.upstreams.x
             y=self.service.upstreams.y
+
         #timezone = "Europe/Budapest"
         service_url=f"{self.get_service_ip()}:{self.port}"
         print(f"registering service {service_url}")
@@ -260,9 +262,13 @@ class CacheServer:
         """Instantiationg RequestRouter object and Cache object (latter based on CL parameters) """
         self.origin=kwargs['service_type']=='origin'
         self.pop_id=kwargs['pop_id']
+        self.x=0.0
+        self.y=0.0
         if not self.origin:
             self.upstream_routing=kwargs['upstream_routing']
             self.upstreams=RequestRouter(**kwargs)
+        else:
+            self.x,self.y=RequestRouter.get_xy(kwargs['location'])
         self.cache_stats=CacheStats()
         match kwargs['cache_type']:
             case "LRU":

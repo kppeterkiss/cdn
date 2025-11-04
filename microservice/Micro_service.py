@@ -176,8 +176,8 @@ class Micro_service:
         start = "1970-01-01T00:00:00Z"
         stop = "2261-05-29T00:00:00Z"
         now = datetime.datetime.now(datetime.timezone.utc)
-        stop = (now + datetime.timedelta(hours=3)).isoformat()
-        start = (now - datetime.timedelta(hours=3)).isoformat()
+        stop = (now + datetime.timedelta(minutes=5)).isoformat()
+        start = (now - datetime.timedelta(minutes=5)).isoformat()
         '''
         query_api = client.query_api()
 

@@ -92,7 +92,7 @@ def chop_request(sim_end_dt:datetime) -> dict:
         _dt = st_dt
 
         def get_closest_lb_addr(u, x, y):
-            u['Distance'] = (x - u['x']) ** 2 + (y - u['y']) ** 2
+            u['Distance'] = ((x - u['x'])) ** 2 + ((y - u['y']) ** 2)
             closest = u.loc[u['Distance'].idxmin()]
             return closest['Host'],closest["x"],closest["y"]
         # find the closest load_balancer per session
