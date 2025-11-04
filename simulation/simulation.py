@@ -70,7 +70,7 @@ def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:d
                             'CHUNK_ID': int(_tmp[i]['chunk_id'])
                 }
                 lb=_tmp[i]['lb']
-                print(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
+                print(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']} (x:{_tmp[i]["x"]},y:{_tmp[i]["y"]}) , Load Balancer: {lb}({_tmp[i]["lbx"]},{_tmp[i]["lby"]}) )")
                 asyncio.run(send_request(lb, measurement, ms, headers, Get_data, message, max_probe_n))
                 print(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
                 time.sleep(1/10)
@@ -93,14 +93,14 @@ def chop_request(sim_end_dt:datetime) -> dict:
 
         def get_closest_lb_addr(u, x, y):
             u['Distance'] = (x - u['x']) ** 2 + (y - u['y']) ** 2
-            addr = u.loc[u['Distance'].idxmin()]['Host']
-            return addr
+            closest = u.loc[u['Distance'].idxmin()]
+            return closest['Host'],closest["x"],closest["y"]
         # find the closest load_balancer per session
-        load_balancer_host =get_closest_lb_addr(LoadBalancers,value["x"],value["y"])
+        load_balancer_host, lb_x,lb_y =get_closest_lb_addr(LoadBalancers,value["x"],value["y"])
 
         j=0
         while _dt < trsh_dt:
-            SYM_CHUNK_REQ[f"req_{i}"] = {"stream_id":str_id, 'chunk_id':j ,'start_time':_dt, 'duration':CHNUK_LENGTH_s,"x":value["x"],"y":value["y"],"lb":load_balancer_host}
+            SYM_CHUNK_REQ[f"req_{i}"] = {"stream_id":str_id, 'chunk_id':j ,'start_time':_dt, 'duration':CHNUK_LENGTH_s,"x":value["x"],"y":value["y"],"lb":load_balancer_host,"lbx":lb_x,"lby":lb_y }
             _dt = _dt + timedelta(seconds=CHNUK_LENGTH_s)
             j = j + 1
             i=i+1

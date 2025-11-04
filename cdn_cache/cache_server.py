@@ -54,6 +54,8 @@ class RequestRouter:
         self.routing_method=kwargs['upstream_routing']
         self.upstream_type=kwargs['upstream_service_type']
         self.client=kwargs['client']
+        #TODO duplicated pop_id
+        self.pop_id=kwargs['pop_id']
         self.upstreams=self.get_upsteams()
         self.x=0.0
         self.y=0.0
@@ -89,7 +91,7 @@ class RequestRouter:
             start=(now-timedelta(minutes=3)).isoformat()
             formatted_date = now.strftime('%Y-%m-%d %H:%M:%S')
             measurement = 'Active_Service'
-            sql_query = f'SELECT * FROM "{measurement}" WHERE "Type" = \'{self.upstream_type.upper()[:1]}\' AND time >= \'{start}\' AND time <= \'{stop}\''
+            sql_query = f'SELECT * FROM "{measurement}" WHERE "Type" = \'{self.upstream_type.upper()[:1]}\'AND "pop_id" = \'{self.pop_id}\' AND time >= \'{start}\' AND time <= \'{stop}\''
             logger.log(logging.INFO, sql_query)
             retry = 10
             i = 0

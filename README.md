@@ -239,8 +239,9 @@ Techical:
 
 - **docker swarm/kubernetes** - multiple instances of the same services
 - adding **memory capacity** to the services
-- single container/code for all the cdn servers
-- logic decoupled from Flask app in order to run simulations (without actual http communication, microservices, docker etc) 
+- ```cdn_cache``` package for refactored implementation
+  - single container/code for all the cdn servers
+  - logic decoupled from Flask app in order to run simulations (without actual http communication, microservices, docker etc) 
 
 
 # NOTES - Local development
