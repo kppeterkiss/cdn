@@ -51,3 +51,4 @@ services:
       - simulation-network
     depends_on:
       - load_balancer
+

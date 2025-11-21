@@ -4,3 +4,4 @@ pytz
 requests
 aiohttp
 pandas
+flask_apscheduler

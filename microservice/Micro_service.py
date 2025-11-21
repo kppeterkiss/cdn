@@ -2,15 +2,49 @@ import json
 #import pandas
 from time import sleep
 
-from influxdb_client_3 import InfluxDBClient3, Point
+from influxdb_client_3 import InfluxDBClient3, Point, write_client_options, WriteOptions, InfluxDBError, WriteType
 
 import socket
 import os, datetime, pytz
 
 from pandas.io.sql import table_exists
+    # With batching mode, define callbacks to execute after a successful or
+    # failed write request.
+    # Callback methods receive the configuration and data sent in the request.
+
+
+def success(self, data: str):
+    print(f"Successfully wrote batch: data: {data}")
+
+
+def error(self, data: str, exception: InfluxDBError):
+    print(f"Failed writing batch: config: {self}, data: {data} due: {exception}")
+
+
+def retry(self, data: str, exception: InfluxDBError):
+    print(f"Failed retry writing batch: config: {self}, data: {data} retry: {exception}")
+
+    # Configure options for batch writing.
+
+
+write_options = WriteOptions(write_type=WriteType.batching,
+                                batch_size=1,
+                             flush_interval=10,
+                             jitter_interval=10,
+                             retry_interval=500,
+                             max_retries=5,
+                             max_retry_delay=1000,
+                             exponential_base=2)
+
+# Create an options dict that sets callbacks and WriteOptions.
+wco = write_client_options(success_callback=success,
+                           error_callback=error,
+                           retry_callback=retry,
+                           write_options=write_options)
 
 
 class Micro_service:
+
 
     def __init__(self):
         print("Current working directory:", os.getcwd())
@@ -28,7 +62,7 @@ class Micro_service:
     def check_DB_Health(self,Influx_db_url:str,db:str="CDN") -> bool:
         #token="apiv3_bUkzmjxXF6zW4E6J-3syy9nxP3td39mZP99j9Aja_fDCI47bpEB_uIaI-OS0G8Xwygq2t0zpkhcFLCS3fcNPpg"
         #client = InfluxDBClient(url=Influx_db_url, token=token )
-        self.client = InfluxDBClient3(host=Influx_db_url, token=os.environ.get("INFLUXDB_TOKEN"),database=db)
+        self.client = InfluxDBClient3(host=Influx_db_url, token=os.environ.get("INFLUXDB_TOKEN"),database=db,write_client_options=wco)
         for trial in range(3):
             print(f"Influx Connection Trial {trial+1}")
             try:
@@ -176,8 +210,8 @@ class Micro_service:
         start = "1970-01-01T00:00:00Z"
         stop = "2261-05-29T00:00:00Z"
         now = datetime.datetime.now(datetime.timezone.utc)
-        stop = (now + datetime.timedelta(minutes=5)).isoformat()
-        start = (now - datetime.timedelta(minutes=5)).isoformat()
+        stop = (now + datetime.timedelta(minutes=1)).isoformat()
+        start = (now - datetime.timedelta(minutes=1)).isoformat()
         '''
         query_api = client.query_api()
 
@@ -211,6 +245,8 @@ class Micro_service:
             exit(1)
 
         #tables = query_api.query(sql_query)
-        return table
+        table = table.drop(columns=['time', 'hits', 'misses', 'load'])
+
+        return table.drop_duplicates()
 
 

@@ -57,7 +57,18 @@ services:
     -  sim
     depends_on:
       - influxdb3-core
-
+  grafana:
+    image: grafana/grafana-enterprise
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./db/grafana-storage:/var/lib/grafana
+    depends_on:
+      - influxdb3-core
+    networks:
+    -  sim
   origin_1:
     build:
       context: ./
@@ -68,7 +79,7 @@ services:
       - sim
 
     depends_on:
-      - explorer
+      - grafana
   aquirer_1_1:
     build:
       context: ./
@@ -151,3 +162,17 @@ services:
     depends_on:
       - load_balancer_2
 
+  dashboard:
+    build:
+      context: ./  # Path to the dashboard's directory
+      dockerfile: ./dashboard/Dockerfile
+
+    ports:
+      - "5000:5000"         # Expose dashboard to host machine on port 5000
+    #volumes:
+      # Mount the config file so you can change the token without rebuilding
+    #  - ./dashboard/config.json:/app/config.json:ro
+    networks:
+      - sim         # Connect to the shared network
+    depends_on:
+      - simulation

@@ -211,7 +211,7 @@ Planned development - status:
     - change request sending
         - from serial asynchronous
         - to paralell asynchronous
-    - *status: -TODO*
+    - *status: - the requests can be ordered, does it make sense?*
 
 - Load Balancing
     - introduce distance matrix, for handling multiple units / Pops
@@ -219,7 +219,7 @@ Planned development - status:
 - Sim. Of Time passage
     - base version introduced
     - need more complex solution?
-    - *status: TBD do we really need it*
+    - *status: TBD do we really need it?*
 
 - Visualization of sim.
     - base version introduced
@@ -237,12 +237,19 @@ Planned development - status:
 
 Techical:
 
-- **docker swarm/kubernetes** - multiple instances of the same services
+- 
 - adding **memory capacity** to the services
 - ```cdn_cache``` package for refactored implementation
   - single container/code for all the cdn servers
   - logic decoupled from Flask app in order to run simulations (without actual http communication, microservices, docker etc) 
 
+TODOs: 
+- **docker swarm/kubernetes** - multiple instances of the same services (left for TODOs)
+  - For easier sistem modelling we could multiply the entire stack - services are defined in docker-compose.yml
+
+- dashboard might be more adapted to the problem. For example, the critical node cuts the line of services
+- incorporating control logic—automatism for turning nodes on/off
+- 
 
 # NOTES - Local development
 ## prerequiste:

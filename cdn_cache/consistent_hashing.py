@@ -12,9 +12,12 @@ class ConsistentHashing:
         """Generate a hash for a given key."""
         return int(hashlib.md5(key.encode('utf-8')).hexdigest(), 16)
     def update_nodes(self,nodes:list[str]):
+        nodes_to_be_removed=[]
         for n in self.nodes:
             if n not in nodes:
-                self.remove_node(n)
+                nodes_to_be_removed.append(n)
+        for n in nodes_to_be_removed:
+            self.remove_node(n)
         for n in nodes:
             if n not in self.nodes:
                 self.add_node(n)

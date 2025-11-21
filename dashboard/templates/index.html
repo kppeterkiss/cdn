@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Microservice Dashboard</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        #services-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+        }
+        .service-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+            padding: 20px;
+            transition: box-shadow 0.3s ease;
+        }
+        .service-card:hover {
+            box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+        }
+        /* Conditional background colors */
+        .status-green {
+            background-color: #e6f7ea;
+            border-left: 5px solid #52c41a;
+        }
+        .status-red {
+            background-color: #fff1f0;
+            border-left: 5px solid #f5222d;
+        }
+        .service-card h3 {
+            margin-top: 0;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        .attributes {
+            margin-bottom: 15px;
+        }
+        .attributes p {
+            margin: 5px 0;
+            word-wrap: break-word;
+        }
+        .attributes strong {
+            color: #555;
+        }
+        .actions {
+            display: flex;
+            gap: 10px;
+        }
+        .actions button {
+            border: none;
+            border-radius: 5px;
+            padding: 10px 15px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.3s ease;
+        }
+        .actions button:hover {
+            opacity: 0.8;
+        }
+        .btn-activate {
+            background-color: #52c41a;
+            color: white;
+        }
+        .btn-deactivate {
+            background-color: #f5222d;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Microservice Dashboard</h1>
+    <div id="services-container">
+        </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

@@ -9,6 +9,7 @@ WORKDIR /app
 # Copy the current directory contents into the container
 COPY ./simulation /app/simulation/
 COPY ./microservice /app/microservice/
+COPY ./cdn_cache /app/cdn_cache/
 COPY ./admin_token.json /app/admin_token.json
 COPY ./tv_viewing_data.csv /app/tv_viewing_data.csv
 
@@ -21,4 +22,4 @@ RUN pip install --no-cache-dir -r simulation/requirements.txt
 #in order to keep awake
 #ENTRYPOINT ["tail", "-f", "/dev/null"]
 
-CMD ["python","-m", "simulation.simulation", "http://influxdb3-core:8181","2024-05-15_18:20:00","10"]
+CMD ["python","-m","simulation.simulation",  "--influx_path","http://influxdb3-core:8181","--simulation_start_time","2024-05-15_18:20:00","--simulation_lenght","60"]

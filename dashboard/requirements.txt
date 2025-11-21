@@ -1,0 +1,5 @@
+flask
+influxdb3-python
+gunicorn
+requests
+pandas

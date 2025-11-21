@@ -10,7 +10,7 @@ networks:
 
 services:
   influxdb3-core:
-    container_name: influxdb3-core
+    container_name: influxdb3-core-m
     image: influxdb:3-core
     user: "${UID}:${GID}"
     ports:
@@ -40,7 +40,7 @@ services:
       - simulation-network
   explorer:
     image: influxdata/influxdb3-ui
-    container_name: influxdb3-explorer
+    container_name: influxdb3-explorer-m
     user: "${UID}:${GID}"
     pull_policy: always
     command: [ "--mode=admin" ]
@@ -60,7 +60,7 @@ services:
       - influxdb3-core
   grafana:
     image: grafana/grafana-enterprise
-    container_name: grafana
+    container_name: grafana-m
     user: "${UID}:${GID}"
     restart: unless-stopped
     ports:
