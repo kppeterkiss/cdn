@@ -1,6 +1,8 @@
 # CDN_DT
 ELTE - DT - CDN - Digital Twin Repository
 
+git test
+
 ## data simulation 
 - generated based on real data
 - how watches what for how long?
