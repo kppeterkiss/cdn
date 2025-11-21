@@ -1,0 +1,144 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": 1,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "cf34ofmct4hs0b"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "edges": {
+          "mainStatUnit": "reqps"
+        },
+        "layoutAlgorithm": "layered",
+        "nodes": {
+          "arcs": [
+            {
+              "color": "#C4162A",
+              "field": "arc__used"
+            },
+            {
+              "color": "#37872D",
+              "field": "arc__free"
+            }
+          ],
+          "mainStatUnit": "reqps",
+          "secondaryStatUnit": "percentunit"
+        },
+        "zoomMode": "cooperative"
+      },
+      "pluginVersion": "12.2.0",
+      "targets": [
+        {
+          "dataset": "iox",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "cf34ofmct4hs0b"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "hide": false,
+          "rawQuery": true,
+          "rawSql": "--SELECT DISTINCT \"id\",\"source\",\"target\" FROM \"Connections\";\r\nSELECT \"id\",last_value(\"source\") AS \"source\",last_value(\"target\") AS \"target\",avg(\"color\")*3 as \"thickness\", MAX(\"time\") AS \"time\",sum(\"request_no\") AS \"mainstat\"\r\n     FROM \"Connections\" WHERE \"time\" BETWEEN $__timeFrom() AND $__timeTo()  \r\n     GROUP BY \"id\";\r\n",
+          "refId": "edges",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ]
+          },
+          "table": "Connections"
+        },
+        {
+          "dataset": "iox",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "cf34ofmct4hs0b"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "hide": false,
+          "rawQuery": true,
+          "rawSql": "--SELECT \"id\", SUM(\"hits\") AS \"total_hits\", SUM(\"misses\") AS \"total_misses\", SUM(\"hits\")+SUM(\"misses\") AS \"total_requests\" FROM \"Active_Service\" WHERE time >= now() - interval '5 minutes' GROUP BY \"id\" \r\nSELECT \"id\",\"id\" as \"detail__id\" ,last_value(\"Type\") as \"title\",avg(\"color\") as \"arc__used\",1-avg(\"color\") as \"arc__free\", \r\nCOALESCE(avg(\"hits\") / NULLIF((last_value(\"hits\")+avg(\"misses\")), 0), 0) AS \"secondarystat\",\r\n MAX(\"time\"),avg(\"color\") as \"color\",(avg(\"hits\")+avg(\"misses\")) AS \"mainstat\"\r\n     FROM \"Active_Service\" WHERE \"time\" BETWEEN $__timeFrom() AND $__timeTo()\r\n     GROUP BY \"id\";",
+          "refId": "nodes",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ]
+          },
+          "table": "Active_Service"
+        }
+      ],
+      "title": "Graph vizualistion of CDN",
+      "type": "nodeGraph"
+    }
+  ],
+  "preload": false,
+  "refresh": "auto",
+  "schemaVersion": 42,
+  "tags": [],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-15s",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "graph and load",
+  "uid": "ad2t7n5",
+  "version": 11
+}
