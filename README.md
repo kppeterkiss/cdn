@@ -243,15 +243,21 @@ Techical:
 - adding **memory capacity** to the services
 - ```cdn_cache``` package for refactored implementation
   - single container/code for all the cdn servers
-  - logic decoupled from Flask app in order to run simulations (without actual http communication, microservices, docker etc) 
+  - logic decoupled from Flask app to run simulations (without actual http communication, microservices, docker etc) 
 
 TODOs: 
 - **docker swarm/kubernetes** - multiple instances of the same services (left for TODOs)
-  - For easier sistem modelling we could multiply the entire stack - services are defined in docker-compose.yml
+  - For easier system modelling we could multiply the entire stack—services are defined in docker-compose.yml
 
 - dashboard might be more adapted to the problem. For example, the critical node cuts the line of services
 - incorporating control logic—automatism for turning nodes on/off
 - 
+
+Elements of resilience:
+- how many parallel nodes are running - only displayed js dashboard
+- if a request fails attempt to redirect - refreshing connections - if no connections are available -mark node as inactive
+- 
+
 
 # NOTES - Local development
 ## prerequiste:

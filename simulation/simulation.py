@@ -2,6 +2,7 @@ import argparse
 import logging
 from time import sleep
 
+import pandas as pd
 from apscheduler.schedulers.background import BackgroundScheduler
 from influxdb_client_3 import Point, InfluxDBClient3, write_client_options, WriteOptions, InfluxDBError
 
@@ -24,7 +25,7 @@ import asyncio
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s',
-    level=logging.INFO
+    level=logging.DEBUG
 )
 
 sessions = {}
@@ -32,29 +33,29 @@ SYM_CHUNK_REQ = {}
 CHNUK_LENGTH_s = 2
 
 async def send_request(service_url, measurement, ms, headers, Get_data, message, max_probe_n):
-    print('Load balancer url: ',service_url)
+    logger.info(f'Load balancer url: {service_url} ')
     i = 0
     async with aiohttp.ClientSession() as session:
         while i < max_probe_n:
-            print(f"Request index: {i}")
+            logger.info(f"Request index: {i}")
             try:
 
                 response = requests.get(url=f"http://{service_url}/get_data",params=message)
-                print(response.status_code)  # prints 200 if successful
-                print(response.content)  # prints the content of the response
+                logger.info(response.status_code)  # prints 200 if successful
+                logger.info(response.content)  # prints the content of the response
                 #response = await session.post(url=f"http://{LoadBalancer_URL}{Get_data}", data=json.dumps(message), headers=headers)
                 deliverers_lock.acquire_write()
                 delieveres_counter[service_url] = delieveres_counter.get(service_url, 0) + 1
                 deliverers_lock.release_write()
                 if response.status_code == 200:
-                    print('Response from LB ->',response.text)
+                    logger.info(f'Response from LB -> {response.text}')
                     return response.text
                 else:
                     i = i+1
-                    print(f"Response status code: {response.status_code}, index: {i}")
+                    logger.info(f"Response status code: {response.status_code}, index: {i}")
             except Exception as e:
-                print(f"Connection error: Exception: {e}")
-                print(f"Connection error: retry in 3 seconds")
+                logger.error(f"Connection error: Exception: {e}")
+                logger.error(f"Connection error: retry in 3 seconds")
                 sleep(3)
                 i=i+1
 
@@ -72,19 +73,19 @@ def start_simulation_fast(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_
     c=0
 
     _sim_dt = sim_start_dt
+    i_list=sorted(SYM_CHUNK_REQ.values(),key=lambda item: item["start_time"])
+    #sorted_items = sorted(SYM_CHUNK_REQ.items(), key=lambda item: item["start_time"])
 
-    sorted_items = sorted(SYM_CHUNK_REQ.items(), key=lambda item: item["start_time"])
-
-    for i,_tmp in sorted_items.items:
+    for _tmp in i_list:
         message = {
                     #'URL': ms.Get_my_ip_address(),
-                    'STREAM_ID': int(_tmp[i]['stream_id']),
-                    'CHUNK_ID': int(_tmp[i]['chunk_id'])
+                    'STREAM_ID': int(_tmp['stream_id']),
+                    'CHUNK_ID': int(_tmp['chunk_id'])
         }
-        lb=_tmp[i]['lb']
-        print(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']} (x:{_tmp[i]["x"]},y:{_tmp[i]["y"]}) , Load Balancer: {lb}({_tmp[i]["lbx"]},{_tmp[i]["lby"]}) )")
+        lb=_tmp['lb']
+        logger.info(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']} (x:{_tmp["x"]},y:{_tmp["y"]}) , Load Balancer: {lb}({_tmp["lbx"]},{_tmp["lby"]}) )")
         asyncio.run(send_request(lb, measurement, ms, headers, Get_data, message, max_probe_n))
-        print(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
+        logger.info(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
         #time.sleep(1/100)
 
 
@@ -116,21 +117,21 @@ def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:d
                                 'CHUNK_ID': int(_tmp[i]['chunk_id'])
                     }
                     lb=_tmp[i]['lb']
-                    print(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']} (x:{_tmp[i]["x"]},y:{_tmp[i]["y"]}) , Load Balancer: {lb}({_tmp[i]["lbx"]},{_tmp[i]["lby"]}) )")
+                    logger.info(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']} (x:{_tmp[i]["x"]},y:{_tmp[i]["y"]}) , Load Balancer: {lb}({_tmp[i]["lbx"]},{_tmp[i]["lby"]}) )")
                     asyncio.run(send_request(lb, measurement, ms, headers, Get_data, message, max_probe_n))
-                    print(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
+                    logger.info(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
                     #time.sleep(1/100)
 
             _sim_dt = _sim_dt + timedelta(seconds=1)
             time.sleep(5)
         c+=1
 
-LoadBalancers = {}
+load_balancer_connections = {}
 def chop_request(sim_end_dt:datetime) -> dict:
     i,j = 0,0
     measurement = 'Active_Service'
     #LoadBalancers = Get_Load_Balancers_URL(measurement, ms)
-    logger.info(f"Load balancers {LoadBalancers}")
+    logger.info(f"Load balancers {load_balancer_connections}")
 
     for key,value in sessions.items():
         st_dt = value['start_time']
@@ -148,17 +149,32 @@ def chop_request(sim_end_dt:datetime) -> dict:
             return closest['Host'],closest["x"],closest["y"]
         # find the closest load_balancer per session
         load_balancer_list_lock.acquire_read()
-        lb_s=LoadBalancers.copy()
+        lb_s=load_balancer_connections.copy()
         load_balancer_list_lock.release_read()
         load_balancer_host, lb_x,lb_y =get_closest_lb_addr(lb_s,value["x"],value["y"])
         # ask the closest load_balancer what deliverer to connect to
         logger.info(f"Load balancer address: {load_balancer_host}")
         message={"x":value["x"],"y":value["y"]}
-        response= requests.get(url=f"http://{load_balancer_host}/get_data",params=message)
+        delieverer_dict=(None)
+        for i in range(3):
+            try:
+                #lb_addr=get_cdn_access_point(lb_addr)
+                response= requests.get(url=f"http://{load_balancer_host}/get_data",params=message)
+                logger.debug(response.content)
+                delieverer_dict = response.json()
+                #delieverer_dict = json.loads(json_data)
+                break
+            except Exception as e:
+                logger.error(f"no valid response. Retrying {i}")
+                logger.error(e)
+                sleep(1)
+        if not delieverer_dict:
+            exit(4)
         load_balancers_counter_lock.acquire_write()
         load_balancers_counter[load_balancer_host]=load_balancers_counter.get(load_balancer_host,0)+1
         load_balancers_counter_lock.release_write()
-        d_url=response.text
+        d_url=delieverer_dict['Host']
+        delieverers_data[d_url]=delieverer_dict
         logger.info(f"Deliverer address {d_url}",)
         j=0
         while _dt < trsh_dt:
@@ -169,7 +185,7 @@ def chop_request(sim_end_dt:datetime) -> dict:
     return SYM_CHUNK_REQ
 
 
-def Get_Load_Balancers_URL(mes, ms) -> str:
+def get_load_balancers_data(mes, ms) -> str:
     """ we query all the available load_balancers"""
     lb_s = ms.Query_Services_URL(mes,'L')
     return lb_s
@@ -182,9 +198,12 @@ def get_random_coordinates():
 #TODO
 upstream_type="acquirer"
 lb_type="load_balancer"
-
+served_requests=0
+failed_requests=0
 delieveres_counter={}
+delieverers_data={}
 load_balancers_counter={}
+request_counter_lock=ReaderWriterLock()
 deliverers_lock=ReaderWriterLock()
 load_balancer_list_lock=ReaderWriterLock()
 load_balancers_counter_lock=ReaderWriterLock()
@@ -216,11 +235,11 @@ def reset_deliverers_counter():
 #load_balancers_lock=ReaderWriterLock()
 def update_connections():
     """update connections"""
-    global LoadBalancers
-    print("updating connections")
-    lb_new= Get_Load_Balancers_URL(measurement, ms)
+    global load_balancer_connections
+    logger.info("updating connections")
+    lb_new= get_load_balancers_data(measurement, ms)
     load_balancer_list_lock.acquire_write()
-    LoadBalancers=lb_new
+    load_balancer_connections=lb_new
     load_balancer_list_lock.release_write()
 
 
@@ -235,8 +254,8 @@ def register_service():
     point = ((Point("Active_Service").tag("Type", "S")
               .tag("Host", url)
               .time(datetime.now(timezone.utc))
-              .field("Active", active)).field("x", 0.0).field("y", 0.0).field("pop_id","0")
-             .field("hits", 1.0)
+              .field("Active", 1)).field("x", 0.0).field("y", 0.0).field("pop_id","0")
+             .field("hits", 1)
              .field("misses", 0)
              .field("load", 1.0)
              .field("id", "simulation" + "_" + url)
@@ -249,7 +268,7 @@ def register_service():
     #c = self.service.upstreams.get_counter()
     #for _, u in self.service.upstreams.get_upstreams_df().iterrows():
     load_balancer_list_lock.acquire_read()
-    lb_s=LoadBalancers.copy()
+    lb_s=load_balancer_connections.copy()
     load_balancer_list_lock.release_read()
 
 
@@ -263,7 +282,12 @@ def register_service():
 
     for u1,c in lbc.items():
         logger.info(f": {u1}")
-        channel_load = 0.0
+        channel_load = c/ lb_s.loc[lb_s["Host"]==u1].iloc[0]["down_stream_bandwidth"]
+
+        #lb_s.loc[lb_s["Host"]==u1].iloc[0]["down_stream_bandwidth"]
+
+        #channel_load = c.get(u["Host"], 0) / u['down_stream_bandwidth']
+
         graph_point = (((((Point("Connections").field("id", f"{u1}<-{url}")
                        .time(datetime.now(timezone.utc)).field("source", lb_type + "_" + u1))
                        .field("target", "simulation" + "_" + url))
@@ -275,9 +299,10 @@ def register_service():
     #ms.client.write(points)
     #points=[]
     for d,v in dc.items():
+        channel_load = v/ delieverers_data[d]["down_stream_bandwidth"]
 
         #channel_load = c.get(u["Host"], 0) / u['down_stream_bandwidth']
-        channel_load=1.0
+        #channel_load=1.0
 
         graph_point = (((((Point("Connections").field("id", f"{d}<-{url}")
                        .time(datetime.now(timezone.utc)).field("source", upstream_type + "_" + d))
@@ -306,9 +331,9 @@ def register_service():
 
             break
         except Exception as e:
-            print(f'Registering service failed {e}.')
+            logger.info(f'Registering service failed {e}.')
             i += 1
-            print(f'Registering service retry: {i}/{retry}.')
+            logger.info(f'Registering service retry: {i}/{retry}.')
     reset_deliverers_counter()
     reset_load_balancers_counter()
 
@@ -321,7 +346,9 @@ if __name__ == "__main__":
 
     parser.add_argument("--influx_path", type=str, help="Address of influx server", default="127.0.0.1:8181")
     parser.add_argument("--simulation_start_time", type=str, help=" Simulation start time(2024-05-15_18:20:00)", default="2024-05-15_18:20:00")
-    parser.add_argument("--simulation_lenght", type=str, help="Length of the simulation (original time in secs(10))", default="10")
+    parser.add_argument("--simulation_lenght", type=str, help="Length of the simulation (original time in secs(10))", default="3600")
+    parser.add_argument("--real_time", type=int, help="Simulation in real time(1) or fast(0)", default=1)
+    parser.add_argument("--max_sessions", type=int, help="Maximum number of sessions (-1=no limit)", default=-1)
     args = parser.parse_args()
     #refresh_freq = args.time_resolution
     '''
@@ -354,14 +381,14 @@ if __name__ == "__main__":
         simulation_start_time = datetime.strptime(str(args.simulation_start_time).split('.')[0], format)
         simulation_end_time = simulation_start_time + timedelta(seconds=int(args.simulation_lenght))
     except:
-        print("Unable to cast 1st parameter as time or 2nd parmereter as duration (min).")
+        logger.error("Unable to cast 1st parameter as time or 2nd parmereter as duration (min).")
         sys.exit(2)
 
     ms = Micro_service.Micro_service()
     url=ms.Get_my_ip_address()
 
     if not ms.check_DB_Health(Influx_db_url=influx_DB_url):
-        print(f"Simulation - db health check , Message: Unable to reach Influx DB on URL: {influx_DB_url}")
+        logger.error(f"Simulation - db health check , Message: Unable to reach Influx DB on URL: {influx_DB_url}")
         exit(2)
 
     refresh_freq=10
@@ -374,7 +401,7 @@ if __name__ == "__main__":
 
 
     read_lines = 0
-    max_line=10
+    max_line=-1
 
     locations={}
     update_connections()
@@ -387,17 +414,23 @@ if __name__ == "__main__":
             # TODO might be changing when client in on the move
             x,y=get_random_coordinates()
             session_start_time = datetime.strptime(str(row[2]).split('.')[0], '%Y-%m-%d %H:%M:%S')
-            if  simulation_start_time<= session_start_time <= simulation_end_time and read_lines < max_line:
+            if  simulation_start_time<= session_start_time <= simulation_end_time:
                 sessions[f"data_{read_lines}"] = {"stream_id":int(row[0]), 'playtime':int(row[1]), 'start_time':session_start_time, "x":x, "y":y}
                 read_lines =read_lines+1
+            if (max_line!=-1) and  (read_lines >=max_line):
+                break
 
     SYM_CHUNK_REQ = chop_request(simulation_end_time)
     del sessions
     start_ts=datetime.now(timezone.utc)
-    print(f"Symulation STARTS -> {start_ts}")
-    start_simulation(simulation_start_time, simulation_end_time, SYM_CHUNK_REQ, max_probe_n, ms)
+    logger.info(f"Simulation STARTS -> {start_ts}")
+    if args.real_time:
+        start_simulation(simulation_start_time, simulation_end_time, SYM_CHUNK_REQ, max_probe_n, ms)
+    else:
+        start_simulation_fast(simulation_start_time, simulation_end_time, SYM_CHUNK_REQ, max_probe_n,ms)
     end_ts=datetime.now(timezone.utc)
-    print(f"Symulation ENDS ->{datetime.now(timezone.utc)}")
-    logger.info(f"Simulation time: {end_ts-start_ts:.2f} seconds.")
-    logger.info(f" for {args.simulation_lenght} work in real time seconds.")
+    logger.info(f"Simulation ENDS ->{datetime.now(timezone.utc)}")
+    logger.info(f"Simulation time: {(end_ts-start_ts).total_seconds()} seconds.")
+    logger.info(f" for {args.simulation_lenght} seconds in real time.")
     logger.info(f" for {len(SYM_CHUNK_REQ)} requests.")
+    logger.info(f"Shutting down simulation.")

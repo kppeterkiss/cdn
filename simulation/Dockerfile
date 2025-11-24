@@ -22,4 +22,4 @@ RUN pip install --no-cache-dir -r simulation/requirements.txt
 #in order to keep awake
 #ENTRYPOINT ["tail", "-f", "/dev/null"]
 
-CMD ["python","-m","simulation.simulation",  "--influx_path","http://influxdb3-core:8181","--simulation_start_time","2024-05-15_18:20:00","--simulation_lenght","60"]
+CMD ["python","-m","simulation.simulation",  "--influx_path","http://influxdb3-core:8181","--simulation_start_time","2024-05-15_18:20:00","--simulation_lenght","3600","--real_time","0"]

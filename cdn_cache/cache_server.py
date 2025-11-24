@@ -27,7 +27,7 @@ from cdn_cache.reader_writer_lock import ReaderWriterLock
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s',
-    level=logging.INFO
+    level=logging.DEBUG
 )
 import hashlib
 
@@ -115,7 +115,7 @@ class RequestRouter:
 
     def update_upstream(self):
         """updating the upstream services TODO periodical update for service stack resilience"""
-        logger.log(logging.INFO, "updating upstream...")
+        logger.info( "updating upstream...")
         u=self.discover_upsteams()
         ch = copy.deepcopy( self.consistent_hashing)
         ch.update_nodes(self.upstreams["Host"].to_list())
@@ -142,7 +142,7 @@ class RequestRouter:
             formatted_date = now.strftime('%Y-%m-%d %H:%M:%S')
             measurement = 'Active_Service'
             sql_query = f'SELECT * FROM "{measurement}" WHERE "Type" = \'{self.upstream_type.upper()[:1]}\'AND "pop_id" = \'{self.pop_id}\' AND time >= \'{start}\' AND time <= \'{stop}\''
-            logger.log(logging.INFO, sql_query)
+            logger.info( sql_query)
             retry = 10
             i = 0
             while i < retry:
@@ -150,17 +150,17 @@ class RequestRouter:
                     table = self.client.query(query=sql_query, language="sql", mode='pandas')
                     if not table.empty:
                         break
-                    print(f"waiting for pop ... retry{i}")
+                    logger.warning(f"waiting for pop ... retry{i}")
                 except Exception as e:
-                    print(f"Query failed: {e}")
+                    logger.error(f"Query failed: {e}")
                 time.sleep(3)
                 i += 1
             if i == retry:
-                print(f"Stack failed... retry limit reached.")
+                logger.error(f"Stack failed... retry limit reached.")
                 exit(1)
 
             if table.empty:
-                print(f"no service {type} found.")
+                logger.warning(f"No service {type} found.")
                 exit(1)
 
             # tables = query_api.query(sql_query)
@@ -177,6 +177,13 @@ class RequestRouter:
         u = self.upstreams.copy()
         self.router_lock.release_read()
         return u
+    def get_upstream_data(self,key):
+        addr=self.get_upstream_address(key)
+        self.router_lock.acquire_read()
+        u = self.upstreams.copy()
+        self.router_lock.release_read()
+        return u.loc[u['Host']==addr].iloc[0]
+
 
     def get_upstream_address(self,key):
         if self.routing_method=="closest":
@@ -216,7 +223,12 @@ class RequestRouter:
         self.counter_lock.acquire_write()
         self.request_counter[addr]=self.request_counter.get(addr,0)+1
         self.counter_lock.release_write()
-        response = requests.get(f"http://{addr}/get_data", params=key)
+        try:
+            response = requests.get(f"http://{addr}/get_data", params=key)
+        except Exception as e:
+            logger.error(f"Request for {addr} failed: {e}")
+            logger.error(f"Checking upstreams..")
+            self.update_upstream()
         return response.text
 
 
@@ -226,13 +238,13 @@ class NService:
     """The Flask base class for microservices. Tries to be abstract enough. It has a 'service' attribute that implements logic itself."""
 
     def __init__(self,**kwargs):
-        print("Current working directory:", os.getcwd())
+        logger.debug(f"Current working directory: {os.getcwd()}" )
         if os.environ.get("${INFLUXDB_TOKEN}"):
-            print("Environment variable INFLUXDB_TOKEN is set.")
+            logger.debug("Environment variable INFLUXDB_TOKEN is set.")
             pass
         with open('./admin_token.json') as f:
             d=json.load(f)
-            print("setting INFLUXDB_TOKEN ->", d['token'])
+            logger.debug(f"setting INFLUXDB_TOKEN -> {d['token']}" )
             os.environ["INFLUXDB_TOKEN"] = d['token']
         self.client=self.connect_influx(kwargs.get("influx_path"))
         self.registered=False
@@ -259,16 +271,16 @@ class NService:
         # client = InfluxDBClient(url=Influx_db_url, token=token )
         self.client = InfluxDBClient3(host=Influx_db_url, token=os.environ.get("INFLUXDB_TOKEN"), database=db)
         for trial in range(5):
-            print(f"Influx Connection Trial {trial + 1}")
+            logger.debug(f"Influx Connection Trial {trial + 1}")
             try:
                 if self.client.get_server_version():
                     # self.client.__del__()
                     return self.client
             except Exception as e:
-                print(f"InfluxDB connection failed: {e}")
-                print(f"InfluxDB connection retry in 3 seconds")
+                logger.warning(f"InfluxDB connection failed: {e}")
+                logger.warning(f"InfluxDB connection retry in 3 seconds")
                 time.sleep(3)
-
+        logger.error("InfluxDB connection failed. Shutting down.")
         exit(1)
 
     def setup_routes(self):
@@ -314,7 +326,7 @@ class NService:
 
 
         #timezone = "Europe/Budapest"
-        print(f"registering service {self.service_url}")
+        logger.debug(f"registering service {self.service_url}")
         #client = InfluxDBClient3(url=Influx_db_url, token = token)
         time_ = datetime.now()
         points=self.get_channel_report("Connections")
@@ -356,9 +368,9 @@ class NService:
 
                 break
             except Exception as e:
-                print(f'Registering service failed {e}.')
+                logger.warning(f'Registering service failed {e}.')
                 i+=1
-                print(f'Registering service retry: {i}/{retry}.')
+                logger.warning(f'Registering service retry: {i}/{retry}.')
 
 
     """
@@ -371,30 +383,35 @@ class NService:
     #def get_upsteam_router(self):
     #    return RequestRouter(self.upstream_type)
     def get_service_report(self, measurement):
+        h=self.service.cache_stats.hits
+        m=self.service.cache_stats.misses
         if self.service_type == "origin":
+            h=h+m
+            m=0
             x = self.service.x
             y = self.service.y
         else:
             x = self.service.upstreams.x
             y = self.service.upstreams.y
-        load=(self.service.cache_stats.hits+self.service.cache_stats.hits)/self.service.service_capacity
+        load=(h+m)/self.service.service_capacity
+        '''
         color="red"
         if load<0.4:
             color="green"
         elif load<0.7:
             color="yellow"
-
+        '''
         point = ((Point(measurement).tag("Type", self.service_type.upper()[:1])
                  .tag("Host", self.service_url)
                  .time(datetime.now(timezone.utc))
                  .field("Active", self.status)).field("x", x).field("y", y).field("pop_id", self.service.pop_id)
-                 .field("hits", self.service.cache_stats.hits)
-                 .field("misses", self.service.cache_stats.misses)
+                 .field("hits", h)
+                 .field("misses", m)
                  .field("load",load)
                  .field("id",self.service_type + "_" + self.service_url)
                  .field("down_stream_bandwidth",self.service.down_stream_bandwidth)
                  .field("color",load))
-        logger.info(f"pop, {self.service.pop_id}, {type(self.service.pop_id)}, load, {load},{type(load)}, color, {load}, {type(load)}")
+        logger.debug(f"pop, {self.service.pop_id}, {type(self.service.pop_id)}, load, {load},{type(load)}, color, {load}, {type(load)}")
 
         return point
     def get_channel_report(self, measurement):
@@ -406,11 +423,12 @@ class NService:
             for _, u in self.service.upstreams.get_upstreams_df().iterrows():
                 logger.info(u)
                 channel_load=c.get(u["Host"],0)/u['down_stream_bandwidth']
-                color="red"
+                '''color="red"
                 if channel_load<0.4:
                     color="green"
                 elif channel_load<0.7:
                     color="yellow"
+                '''
                 graph_point = ((
                     Point(measurement).field("id", self.get_edge_id(u['Host']))
                     .time(datetime.now(timezone.utc))
@@ -419,7 +437,7 @@ class NService:
                                .field("pop_id", self.service.pop_id)
                                .field("color", channel_load)
                                .field("request_no",c.get(u["Host"],0)))
-                logger.info(f"pop,{self.service.pop_id},{type(self.service.pop_id)},channel_load,{channel_load},{type(channel_load)},count,{c.get(u["Host"],0)},{type(c.get(u["Host"],0))}")
+                logger.debug(f"pop,{self.service.pop_id},{type(self.service.pop_id)},channel_load,{channel_load},{type(channel_load)},count,{c.get(u["Host"],0)},{type(c.get(u["Host"],0))}")
                 points.append(graph_point)
         return points
 
@@ -485,9 +503,9 @@ class CacheServer:
 class LoadBalancer(CacheServer):
     def get_data(self,key):
         logger.info(f"Incoming request(key:{key})"),
-        s= self.upstreams.get_upstream_address(key)
-        logger.info(f"Returning upstream service address {s}")
-        return s
+        s= self.upstreams.get_upstream_data(key).to_dict()
+        logger.info(f"Returning upstream service data {s}")
+        return json.dumps(s)
 
 
 # Instantiate and run the server
@@ -499,14 +517,14 @@ if __name__ == '__main__':
     parser.add_argument("--service_type", type=str, help="Type of service to be created",default="origin")
     parser.add_argument("--port", type=str, help="Port for the service",default="5000")
     parser.add_argument("--cache_type", type=str, help="Type of caching",default=None)
-    parser.add_argument("--cache_size", type=int, help="Cache size in number of chunks (~2MB)",default=100)
+    parser.add_argument("--cache_size", type=int, help="Cache size in number of chunks (~2MB)",default=1000)
     parser.add_argument("--upstream_service_type", type=str, help="Type of the service to forward requests to.",default=None)
     parser.add_argument("--upstream_routing", type=str, help="Way to rout requests.('closest' or 'hashing')",default="closest")
     parser.add_argument("--pop_id", type=str, help="Id of pop to which the service belongs to",default="1")
     parser.add_argument("--location", type=str, help="Location of the service (for example '(12.0,1.0)')",default=None)
     parser.add_argument("--time_resolution", type=float, help="Resolution for network refresh and aggregated statistics (10s)",default=10.0)
-    parser.add_argument("--service_capacity", type=float, help="Capacity for serving requests per 'time_resolution'",default=100.0)
-    parser.add_argument("--down_stream_bandwidth", type=float, help="Channel capacity for serving requests per 'time_resolution'",default=100.0)
+    parser.add_argument("--service_capacity", type=float, help="Capacity for serving requests per 'time_resolution'",default=1000.0)
+    parser.add_argument("--down_stream_bandwidth", type=float, help="Channel capacity for serving requests per 'time_resolution'",default=1000.0)
 
     # Parse the arguments
     args = parser.parse_args()
