@@ -182,7 +182,7 @@ class RequestRouter:
         self.router_lock.acquire_read()
         u = self.upstreams.copy()
         self.router_lock.release_read()
-        return u.loc[u['Host']==addr].iloc[0]
+        return {"d":u.loc[u['Host']==addr].iloc[0].to_dict(),"ds":u.to_dict('records')}
 
 
     def get_upstream_address(self,key):
@@ -473,6 +473,10 @@ class CacheServer:
     def update_connections(self):
         if not self.origin:
             self.upstreams.update_upstream()
+            if self.upstreams.upstreams.empty:
+                logger.warning("No upstream services found. Going stand by...")
+                #TODO, maybe protect..
+                self.status=0
 
     #@cached(cache=self.cache, lock=Lock())
     #@cachetools.cachedmethod(operator.attrgetter('cache'))
@@ -503,8 +507,8 @@ class CacheServer:
 class LoadBalancer(CacheServer):
     def get_data(self,key):
         logger.info(f"Incoming request(key:{key})"),
-        s= self.upstreams.get_upstream_data(key).to_dict()
-        logger.info(f"Returning upstream service data {s}")
+        s= self.upstreams.get_upstream_data(key)
+        logger.info(f"Returning upstream service data {s["d"]}")
         return json.dumps(s)
 
 

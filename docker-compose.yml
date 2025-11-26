@@ -100,11 +100,28 @@ services:
     depends_on:
       - aquirer_1_1
 
+  delieverer_1_1:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "delieverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing"]
+    networks:
+      - sim
+
+  delieverer_1_2:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "delieverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing"]
+    networks:
+      - sim
+
+
   load_balancer_1:
     build:
       context: ./
       dockerfile: ./cdn_cache/Dockerfile
-    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "load_balancer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing"]
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "load_balancer","--upstream_service_type","delieverer","--port", "5001","--upstream_routing","hashing"]
     networks:
       - sim
 
@@ -141,12 +158,27 @@ services:
       - sim
     depends_on:
       - aquirer_2_1
+  delieverer_2_1:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "delieverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing","--pop_id","2"]
+    networks:
+      - sim
+
+  delieverer_2_2:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "delieverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing","--pop_id","2"]
+    networks:
+      - sim
 
   load_balancer_2:
     build:
       context: ./
       dockerfile: ./cdn_cache/Dockerfile
-    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "load_balancer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing","--pop_id","2"]
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "load_balancer","--upstream_service_type","delieverer","--port", "5001","--pop_id","2"]
     networks:
       - sim
 

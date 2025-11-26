@@ -25,7 +25,7 @@ import asyncio
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s',
-    level=logging.DEBUG
+    level=logging.INFO
 )
 
 sessions = {}
@@ -77,16 +77,7 @@ def start_simulation_fast(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_
     #sorted_items = sorted(SYM_CHUNK_REQ.items(), key=lambda item: item["start_time"])
 
     for _tmp in i_list:
-        message = {
-                    #'URL': ms.Get_my_ip_address(),
-                    'STREAM_ID': int(_tmp['stream_id']),
-                    'CHUNK_ID': int(_tmp['chunk_id'])
-        }
-        lb=_tmp['lb']
-        logger.info(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']} (x:{_tmp["x"]},y:{_tmp["y"]}) , Load Balancer: {lb}({_tmp["lbx"]},{_tmp["lby"]}) )")
-        asyncio.run(send_request(lb, measurement, ms, headers, Get_data, message, max_probe_n))
-        logger.info(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
-        #time.sleep(1/100)
+        ask_for_a_chunk(Get_data, _tmp, headers, max_probe_n, ms)
 
 
 
@@ -111,27 +102,73 @@ def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:d
 
             if len(_tmp) > 0:
                 for i in range(len(_tmp)):
-                    message = {
-                                #'URL': ms.Get_my_ip_address(),
-                                'STREAM_ID': int(_tmp[i]['stream_id']),
-                                'CHUNK_ID': int(_tmp[i]['chunk_id'])
-                    }
-                    lb=_tmp[i]['lb']
-                    logger.info(f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']} (x:{_tmp[i]["x"]},y:{_tmp[i]["y"]}) , Load Balancer: {lb}({_tmp[i]["lbx"]},{_tmp[i]["lby"]}) )")
-                    asyncio.run(send_request(lb, measurement, ms, headers, Get_data, message, max_probe_n))
-                    logger.info(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
-                    #time.sleep(1/100)
+                    ask_for_a_chunk(Get_data, _tmp[i], headers, max_probe_n, ms)
 
             _sim_dt = _sim_dt + timedelta(seconds=1)
             time.sleep(5)
         c+=1
 
+
+def ask_for_a_chunk(Get_data: str, _tmp, headers: dict[str, str],  max_probe_n, ms):
+    message = {
+        # 'URL': ms.Get_my_ip_address(),
+        'STREAM_ID': int(_tmp['stream_id']),
+        'CHUNK_ID': int(_tmp['chunk_id'])
+    }
+    delieverer_cache_lock.acquire_read()
+    d_s = delieverer_cache.copy()
+    delieverer_cache_lock.release_read()
+    deliverer_addr = _tmp["session"]['d_url']
+    if deliverer_addr not in d_s:
+        load_balancer_list_lock.acquire_read()
+        lb_s = load_balancer_connections.copy()
+        load_balancer_list_lock.release_read()
+        lb_addr = get_closest_lb_addr(lb_s, _tmp["session"]["x"], _tmp["session"]["y"])
+        # updating the load balancer address that belongd to the session
+        _tmp["session"]["lb_url"], _tmp["session"]["lbx"], _tmp["session"]["lby"] = lb_addr
+        d, ds = get_cdn_access_point(_tmp["session"]["lb_url"], _tmp["session"]["x"], _tmp["session"]["y"])
+        deliverer_addr = d["Host"]
+        # rewriting the delieverer address for the entire session
+        _tmp["session"]['d_url'] = deliverer_addr
+    logger.info(
+        f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']} (x:{_tmp["session"]["x"]},y:{_tmp["session"]["y"]}) , Load Balancer: {deliverer_addr}({_tmp["session"]["lbx"]},{_tmp["session"]["lby"]}) )")
+    asyncio.run(send_request(deliverer_addr, measurement, ms, headers, Get_data, message, max_probe_n))
+    logger.info(f"received data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']}")
+    # time.sleep(1/100)
+
+
 load_balancer_connections = {}
+
+
+def get_cdn_access_point(load_balancer_host,x,y):
+    logger.debug(f"Load balancer address: {load_balancer_host}")
+    message = {"x": x,"y":y}
+    delieverer_dict = (None)
+    for i in range(3):
+        try:
+            # lb_addr=get_cdn_access_point(lb_addr)
+            response = requests.get(url=f"http://{load_balancer_host}/get_data", params=message)
+            logger.debug(response.content)
+            delieverers_all_data = response.json()
+            delieverer_dict=delieverers_all_data["d"]
+            all_delieverers=delieverers_all_data["ds"]
+            # delieverer_dict = json.loads(json_data)
+            return delieverer_dict,all_delieverers
+        except Exception as e:
+            logger.error(f"no valid response. Retrying {i}")
+            logger.error(e)
+            sleep(1)
+
+
+def get_closest_lb_addr(u, x, y):
+    u['Distance'] = ((x - u['x'])) ** 2 + ((y - u['y']) ** 2)
+    closest = u.loc[u['Distance'].idxmin()]
+    return closest['Host'], closest["x"], closest["y"]
 def chop_request(sim_end_dt:datetime) -> dict:
     i,j = 0,0
     measurement = 'Active_Service'
     #LoadBalancers = Get_Load_Balancers_URL(measurement, ms)
-    logger.info(f"Load balancers {load_balancer_connections}")
+    logger.debug(f"Load balancers {load_balancer_connections}")
 
     for key,value in sessions.items():
         st_dt = value['start_time']
@@ -140,51 +177,48 @@ def chop_request(sim_end_dt:datetime) -> dict:
         end_dt = st_dt + timedelta(seconds=duration)
         trsh_dt = min(end_dt,sim_end_dt)
         _dt = st_dt
-        def get_cdn_access_point(lb_addr):
-            deliverer_url = f"http://{lb_addr}/get_data"
-            
-        def get_closest_lb_addr(u, x, y):
-            u['Distance'] = ((x - u['x'])) ** 2 + ((y - u['y']) ** 2)
-            closest = u.loc[u['Distance'].idxmin()]
-            return closest['Host'],closest["x"],closest["y"]
+
         # find the closest load_balancer per session
         load_balancer_list_lock.acquire_read()
         lb_s=load_balancer_connections.copy()
         load_balancer_list_lock.release_read()
         load_balancer_host, lb_x,lb_y =get_closest_lb_addr(lb_s,value["x"],value["y"])
         # ask the closest load_balancer what deliverer to connect to
-        logger.info(f"Load balancer address: {load_balancer_host}")
-        message={"x":value["x"],"y":value["y"]}
-        delieverer_dict=(None)
-        for i in range(3):
-            try:
-                #lb_addr=get_cdn_access_point(lb_addr)
-                response= requests.get(url=f"http://{load_balancer_host}/get_data",params=message)
-                logger.debug(response.content)
-                delieverer_dict = response.json()
-                #delieverer_dict = json.loads(json_data)
-                break
-            except Exception as e:
-                logger.error(f"no valid response. Retrying {i}")
-                logger.error(e)
-                sleep(1)
+        delieverer_dict,_ = get_cdn_access_point(load_balancer_host,value["x"],value["y"])
         if not delieverer_dict:
             exit(4)
         load_balancers_counter_lock.acquire_write()
         load_balancers_counter[load_balancer_host]=load_balancers_counter.get(load_balancer_host,0)+1
         load_balancers_counter_lock.release_write()
         d_url=delieverer_dict['Host']
+        value['d_url']=d_url
+        value['lb_url']=load_balancer_host
+        value['lbx']=lb_x
+        value['lby']=lb_y
         delieverers_data[d_url]=delieverer_dict
-        logger.info(f"Deliverer address {d_url}",)
+        logger.debug(f"Deliverer address {d_url}",)
         j=0
         while _dt < trsh_dt:
-            SYM_CHUNK_REQ[f"req_{i}"] = {"stream_id":str_id, 'chunk_id':j ,'start_time':_dt, 'duration':CHNUK_LENGTH_s,"x":value["x"],"y":value["y"],"lb":d_url,"lbx":lb_x,"lby":lb_y }
+            chunck_status="middle"
+            if j==0:
+                chunck_status="start"
+            elif trsh_dt <_dt + timedelta(seconds=CHNUK_LENGTH_s):
+                chunck_status="end"
+            #SYM_CHUNK_REQ[f"req_{i}"] = {"stream_id":str_id, 'chunk_id':j ,'start_time':_dt, 'duration':CHNUK_LENGTH_s,"x":value["x"],"y":value["y"],"d_url":d_url,"lbx":lb_x,"lby":lb_y,"status":chunck_status }
+            SYM_CHUNK_REQ[f"req_{i}"] = {"session":value,"stream_id":str_id, 'chunk_id':j ,'start_time':_dt, 'duration':CHNUK_LENGTH_s,"status":chunck_status }
             _dt = _dt + timedelta(seconds=CHNUK_LENGTH_s)
             j = j + 1
             i=i+1
     return SYM_CHUNK_REQ
-
-
+"""
+def check_delieverer(addr):
+    if delieverers_data.get(addr,None):
+        get_closest_lb_addr(lb_s, value["x"], value["y"])
+"""
+def get_load_balancers_data(mes, ms) -> str:
+    """ we query all the available load_balancers"""
+    lb_s = ms.Query_Services_URL(mes,'L')
+    return lb_s
 def get_load_balancers_data(mes, ms) -> str:
     """ we query all the available load_balancers"""
     lb_s = ms.Query_Services_URL(mes,'L')
@@ -203,6 +237,8 @@ failed_requests=0
 delieveres_counter={}
 delieverers_data={}
 load_balancers_counter={}
+delieverer_cache=[]
+delieverer_cache_lock=ReaderWriterLock()
 request_counter_lock=ReaderWriterLock()
 deliverers_lock=ReaderWriterLock()
 load_balancer_list_lock=ReaderWriterLock()
@@ -236,11 +272,23 @@ def reset_deliverers_counter():
 def update_connections():
     """update connections"""
     global load_balancer_connections
+    global delieverer_cache
     logger.info("updating connections")
     lb_new= get_load_balancers_data(measurement, ms)
     load_balancer_list_lock.acquire_write()
-    load_balancer_connections=lb_new
+    load_balancer_connections=lb_new.copy()
     load_balancer_list_lock.release_write()
+    deliverers=set()
+    for lb in lb_new["Host"].unique():
+        _,all_delieverers=get_cdn_access_point(lb,0,0)
+        logger.debug(f"load balancer: {lb} deliverers: {all_delieverers}")
+
+        for d in  pd.DataFrame.from_dict(all_delieverers)["Host"].unique():
+            deliverers.add(d)
+    delieverer_cache_lock.acquire_write()
+    delieverer_cache=list(deliverers)
+    delieverer_cache_lock.release_write()
+
 
 
 

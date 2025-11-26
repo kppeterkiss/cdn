@@ -256,7 +256,17 @@ TODOs:
 Elements of resilience:
 - how many parallel nodes are running - only displayed js dashboard
 - if a request fails attempt to redirect - refreshing connections - if no connections are available -mark node as inactive
-- 
+  - soft shot down - then active is 0 but there are still upstreams then return requests
+        - thus we redirect after next update round 
+        - in simulation - how do we learn iif something is down? 
+                - usual update of load balancer services
+                - when this happens each lb should be asked about active sessions: a fast way for that? 
+                - dict of active sessions when start we register session and deliverer
+                - if  rewrite the values
+- alternatives? handling of failed requests ?
+  - 1 - retry - 3 times
+  - 2 - mark as failed and redirect to another node 
+  - should be handled by request router at the nodes
 
 
 # NOTES - Local development
