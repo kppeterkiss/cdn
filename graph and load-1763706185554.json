@@ -24,7 +24,7 @@
     {
       "datasource": {
         "type": "influxdb",
-        "uid": "cf34ofmct4hs0b"
+        "uid": "bf4rn1lpmc5c0f"
       },
       "fieldConfig": {
         "defaults": {},
@@ -39,7 +39,8 @@
       "id": 1,
       "options": {
         "edges": {
-          "mainStatUnit": "reqps"
+          "mainStatUnit": "requests",
+          "secondaryStatUnit": "percent"
         },
         "layoutAlgorithm": "layered",
         "nodes": {
@@ -53,12 +54,12 @@
               "field": "arc__free"
             }
           ],
-          "mainStatUnit": "reqps",
-          "secondaryStatUnit": "percentunit"
+          "mainStatUnit": "requests",
+          "secondaryStatUnit": "percent"
         },
         "zoomMode": "cooperative"
       },
-      "pluginVersion": "12.2.0",
+      "pluginVersion": "12.3.0",
       "targets": [
         {
           "dataset": "iox",
@@ -70,7 +71,7 @@
           "format": "table",
           "hide": false,
           "rawQuery": true,
-          "rawSql": "--SELECT DISTINCT \"id\",\"source\",\"target\" FROM \"Connections\";\r\nSELECT \"id\",last_value(\"source\") AS \"source\",last_value(\"target\") AS \"target\",avg(\"color\")*3 as \"thickness\", MAX(\"time\") AS \"time\",sum(\"request_no\") AS \"mainstat\"\r\n     FROM \"Connections\" WHERE \"time\" BETWEEN $__timeFrom() AND $__timeTo()  \r\n     GROUP BY \"id\";\r\n",
+          "rawSql": "--SELECT DISTINCT \"id\",\"source\",\"target\" FROM \"Connections\";\r\nSELECT \"id\",last_value(\"source\") AS \"source\",last_value(\"target\") AS \"target\",avg(\"color\")*3 as \"thickness\",avg(\"color\")*100 as \"secondarystat\",  MAX(\"time\") AS \"time\",avg(\"request_no\") AS \"mainstat\"\r\n     FROM \"Connections\" WHERE \"time\" BETWEEN $__timeFrom() AND $__timeTo()  \r\n     GROUP BY \"id\";\r\n",
           "refId": "edges",
           "sql": {
             "columns": [
@@ -100,7 +101,7 @@
           "format": "table",
           "hide": false,
           "rawQuery": true,
-          "rawSql": "--SELECT \"id\", SUM(\"hits\") AS \"total_hits\", SUM(\"misses\") AS \"total_misses\", SUM(\"hits\")+SUM(\"misses\") AS \"total_requests\" FROM \"Active_Service\" WHERE time >= now() - interval '5 minutes' GROUP BY \"id\" \r\nSELECT \"id\",\"id\" as \"detail__id\" ,last_value(\"Type\") as \"title\",avg(\"color\") as \"arc__used\",1-avg(\"color\") as \"arc__free\", \r\nCOALESCE(avg(\"hits\") / NULLIF((last_value(\"hits\")+avg(\"misses\")), 0), 0) AS \"secondarystat\",\r\n MAX(\"time\"),avg(\"color\") as \"color\",(avg(\"hits\")+avg(\"misses\")) AS \"mainstat\"\r\n     FROM \"Active_Service\" WHERE \"time\" BETWEEN $__timeFrom() AND $__timeTo()\r\n     GROUP BY \"id\";",
+          "rawSql": "--SELECT \"id\", SUM(\"hits\") AS \"total_hits\", SUM(\"misses\") AS \"total_misses\", SUM(\"hits\")+SUM(\"misses\") AS \"total_requests\" FROM \"Active_Service\" WHERE time >= now() - interval '5 minutes' GROUP BY \"id\" \r\nSELECT \"id\",\"id\" as \"detail__id\" ,last_value(\"Type\") as \"title\",avg(\"color\") as \"arc__used\",1-avg(\"color\") as \"arc__free\", \r\nCOALESCE(avg(\"hits\") / NULLIF((last_value(\"hits\")+avg(\"misses\")), 0), 0)*100 AS \"secondarystat\",\r\n MAX(\"time\"),avg(\"color\") as \"color\",(avg(\"hits\")+avg(\"misses\")) AS \"mainstat\",LAST_VALUE(\"Active\") as \"highlighted\"\r\n     FROM \"Active_Service\" WHERE \"time\" BETWEEN $__timeFrom() AND $__timeTo()\r\n     GROUP BY \"id\";",
           "refId": "nodes",
           "sql": {
             "columns": [
@@ -137,8 +138,8 @@
     "to": "now"
   },
   "timepicker": {},
-  "timezone": "browser",
+  "timezone": "utc",
   "title": "graph and load",
   "uid": "ad2t7n5",
-  "version": 11
+  "version": 6
 }
