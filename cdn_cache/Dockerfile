@@ -19,4 +19,4 @@ RUN pip install --no-cache-dir -r cdn_cache/requirements.txt
 #in order to keep awake
 #ENTRYPOINT ["tail", "-f", "/dev/null"]
 
-CMD ["python","-m", "load_balancer.load_balancer", "http://influxdb3-core:8181"]
+#CMD ["python","-m", "load_balancer.load_balancer", "http://influxdb3-core:8181"]

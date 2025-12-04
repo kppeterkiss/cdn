@@ -1,11 +1,14 @@
 # compose.yaml
 name: cdn
+networks:
+  sim:
+    driver: bridge
+
 services:
-
-
   influxdb3-core:
     container_name: influxdb3-core
     image: influxdb:3-core
+    user: "${UID}:${GID}"
     ports:
       #- '127.0.0.1:8181:8181'
       - '8181:8181'
@@ -20,6 +23,9 @@ services:
       - --plugin-dir=/var/lib/influxdb3/plugins
       - --admin-token-file=/var/lib/influxdb3/admin_token.json
     volumes:
+      #- type: bind
+      #  source: ./influx_init/init-influxdb.sh
+      #  target: /docker-entrypoint-initdb.d/init-influxdb.sh
       - type: bind
         source: ./db/influxdb3-core/data
         target: /var/lib/influxdb3/data
@@ -29,10 +35,13 @@ services:
       - type: bind
         source: ./admin_token.json
         target: /var/lib/influxdb3/admin_token.json
+    networks:
+      - sim
   explorer:
     image: influxdata/influxdb3-ui
     container_name: influxdb3-explorer
-    pull_policy: always
+    user: "${UID}:${GID}"
+    #pull_policy: always
     command: [ "--mode=admin" ]
     ports:
       - "8888:80"
@@ -44,6 +53,8 @@ services:
       # TODO check this
       SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:-changeme123456789012345678901234}
     #restart: unless-stopped
+    networks:
+    -  sim
     depends_on:
       - influxdb3-core
   grafana:
@@ -56,41 +67,144 @@ services:
       - ./db/grafana-storage:/var/lib/grafana
     depends_on:
       - influxdb3-core
-
-  origin:
+    networks:
+    -  sim
+  origin_1:
     build:
       context: ./
-      dockerfile: ./origin/Dockerfile
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "origin","--location","(-50,-50)"]
+
+    networks:
+      - sim
+
     depends_on:
       - grafana
-  fetcher:
+  aquirer_1_1:
     build:
       context: ./
-      dockerfile: ./fetcher/Dockerfile
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "acquirer","--upstream_service_type","origin","--port", "5001"]
+    networks:
+      - sim
     depends_on:
-      - origin
-  acquirer:
+      - origin_1
+
+  aquirer_1_2:
     build:
       context: ./
-      dockerfile: ./acquirer/Dockerfile
+      dockerfile: ./cdn_cache/Dockerfile
+    command: [ "python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "acquirer","--upstream_service_type","origin","--port", "5001" ]
+    networks:
+      - sim
     depends_on:
-      - fetcher
-  deliverer:
+      - aquirer_1_1
+
+  deliverer_1_1:
     build:
       context: ./
-      dockerfile: ./deliverer/Dockerfile
-    depends_on:
-      - acquirer
-  load_balancer:
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "deliverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing"]
+    networks:
+      - sim
+
+  deliverer_1_2:
     build:
       context: ./
-      dockerfile: ./load_balancer/Dockerfile
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "deliverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing"]
+    networks:
+      - sim
+
+
+  load_balancer_1:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "load_balancer","--upstream_service_type","deliverer","--port", "5001","--upstream_routing","hashing"]
+    networks:
+      - sim
+
     depends_on:
-      - deliverer
+      - aquirer_1_2
+
+  origin_2:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "origin","--pop_id","2","--location","(50,50)"]
+
+    networks:
+      - sim
+
+    depends_on:
+      - explorer
+  aquirer_2_1:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "acquirer","--upstream_service_type","origin","--port", "5001","--pop_id","2"]
+    networks:
+      - sim
+    depends_on:
+      - origin_2
+
+  aquirer_2_2:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: [ "python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "acquirer","--upstream_service_type","origin","--port", "5001","--pop_id","2" ]
+    networks:
+      - sim
+    depends_on:
+      - aquirer_2_1
+  deliverer_2_1:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "deliverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing","--pop_id","2"]
+    networks:
+      - sim
+
+  deliverer_2_2:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "deliverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing","--pop_id","2"]
+    networks:
+      - sim
+
+  load_balancer_2:
+    build:
+      context: ./
+      dockerfile: ./cdn_cache/Dockerfile
+    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "load_balancer","--upstream_service_type","deliverer","--port", "5001","--pop_id","2"]
+    networks:
+      - sim
+
+    depends_on:
+      - aquirer_2_2
 
   simulation:
     build:
       context: ./
       dockerfile: ./simulation/Dockerfile
+    networks:
+      - sim
     depends_on:
-      - load_balancer
+      - load_balancer_2
+
+  dashboard:
+    build:
+      context: ./  # Path to the dashboard's directory
+      dockerfile: ./dashboard/Dockerfile
+
+    ports:
+      - "5000:5000"         # Expose dashboard to host machine on port 5000
+    #volumes:
+      # Mount the config file so you can change the token without rebuilding
+    #  - ./dashboard/config.json:/app/config.json:ro
+    networks:
+      - sim         # Connect to the shared network
+    depends_on:
+      - simulation

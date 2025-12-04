@@ -45,7 +45,7 @@ async def send_request(service_url, measurement, ms, headers, Get_data, message,
                 logger.info(response.content)  # prints the content of the response
                 #response = await session.post(url=f"http://{LoadBalancer_URL}{Get_data}", data=json.dumps(message), headers=headers)
                 deliverers_lock.acquire_write()
-                delieveres_counter[service_url] = delieveres_counter.get(service_url, 0) + 1
+                deliveres_counter[service_url] = deliveres_counter.get(service_url, 0) + 1
                 deliverers_lock.release_write()
                 if response.status_code == 200:
                     logger.info(f'Response from LB -> {response.text}')
@@ -80,6 +80,51 @@ def start_simulation_fast(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_
         ask_for_a_chunk(Get_data, _tmp, headers, max_probe_n, ms)
 
 
+def start_simulation_2(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:dict, max_probe_n, ms:Micro_service):
+    start_time = datetime.now()
+    rolling_time_avg=0
+    counter=1
+    r_counter=0
+
+    i_list = pd.DataFrame.from_records(list(SYM_CHUNK_REQ.values()))
+    logger.debug(f"i_list: {i_list.head()}")
+    i_list.sort_values(by=['start_time'], inplace=True)
+    i_list['period'] = i_list['start_time'].dt.floor('s')
+    grp = i_list.groupby(by=["period"])
+    headers = {'Content-type': 'application/json'}
+    Get_data = "/Get_data"
+
+    # show last 20 secoonds for real load
+    ngroups=len(grp)
+    group_counter=0
+    for period, g in grp:
+        if group_counter<=ngroups-20:
+            group_counter+=1
+            continue
+        if group_counter==ngroups-19:
+            start_time = datetime.now()
+        group_counter+=1
+        number_of_requests=len(g.index)
+        r_counter+=number_of_requests
+        logger.debug(f"Period: {period[0]}((type) ")
+        logger.debug(f"{period[0]}>{sim_end_dt}={sim_end_dt<period[0]})")
+        if  sim_end_dt<period[0]:
+            logger.debug(f"Simulation ends before next period {period}")
+            break
+        t = datetime.now()
+        future = t + timedelta(seconds=1)
+        for i, row in g.iterrows():
+            ask_for_a_chunk(Get_data, row.to_dict(), headers, max_probe_n, ms)
+        # _sim_dt = _sim_dt + timedelta(seconds=1)
+        spared_time=(future - datetime.now()).microseconds
+        rolling_time_avg=(rolling_time_avg*counter+spared_time)/(counter+1)
+        logger.info(f"Period: {period} speed: 1 second real data simulated under {10000000-spared_time} microseconds.")
+        logger.info(f"Average speed: spared time for 1 second real data : {rolling_time_avg} microseconds (run for {counter} seconds).")
+        logger.info(f"All spared time for {counter} seconds run : {(start_time+timedelta(seconds=counter)-datetime.now()).total_seconds()}.")
+        logger.info(f"All requests served: {r_counter}, in the last second : {number_of_requests}.")
+        counter+=1
+        if spared_time>0.0:
+            time.sleep(spared_time/1000000.0)
 
 
 def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:dict, max_probe_n, ms:Micro_service):
@@ -97,6 +142,8 @@ def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:d
 
         _sim_dt = sim_start_dt
         while _sim_dt <= sim_end_dt:
+            t = datetime.now()
+            future = t + timedelta(seconds=1)
 
             _tmp = [value for key, value in SYM_CHUNK_REQ.items() if value['start_time'] == _sim_dt]
 
@@ -105,7 +152,6 @@ def start_simulation(sim_start_dt:datetime, sim_end_dt:datetime, SYM_CHUNK_REQ:d
                     ask_for_a_chunk(Get_data, _tmp[i], headers, max_probe_n, ms)
 
             _sim_dt = _sim_dt + timedelta(seconds=1)
-            time.sleep(5)
         c+=1
 
 
@@ -115,9 +161,9 @@ def ask_for_a_chunk(Get_data: str, _tmp, headers: dict[str, str],  max_probe_n, 
         'STREAM_ID': int(_tmp['stream_id']),
         'CHUNK_ID': int(_tmp['chunk_id'])
     }
-    delieverer_cache_lock.acquire_read()
-    d_s = delieverer_cache.copy()
-    delieverer_cache_lock.release_read()
+    deliverer_cache_lock.acquire_read()
+    d_s = deliverer_cache.copy()
+    deliverer_cache_lock.release_read()
     deliverer_addr = _tmp["session"]['d_url']
     if deliverer_addr not in d_s:
         load_balancer_list_lock.acquire_read()
@@ -128,7 +174,7 @@ def ask_for_a_chunk(Get_data: str, _tmp, headers: dict[str, str],  max_probe_n, 
         _tmp["session"]["lb_url"], _tmp["session"]["lbx"], _tmp["session"]["lby"] = lb_addr
         d, ds = get_cdn_access_point(_tmp["session"]["lb_url"], _tmp["session"]["x"], _tmp["session"]["y"])
         deliverer_addr = d["Host"]
-        # rewriting the delieverer address for the entire session
+        # rewriting the deliverer address for the entire session
         _tmp["session"]['d_url'] = deliverer_addr
     logger.info(
         f"request data: stream_id: {message['STREAM_ID']}, chunk_id: {message['CHUNK_ID']} (x:{_tmp["session"]["x"]},y:{_tmp["session"]["y"]}) , Load Balancer: {deliverer_addr}({_tmp["session"]["lbx"]},{_tmp["session"]["lby"]}) )")
@@ -143,21 +189,21 @@ load_balancer_connections = {}
 def get_cdn_access_point(load_balancer_host,x,y):
     logger.debug(f"Load balancer address: {load_balancer_host}")
     message = {"x": x,"y":y}
-    delieverer_dict = (None)
-    for i in range(3):
+    for i in range(5):
         try:
             # lb_addr=get_cdn_access_point(lb_addr)
             response = requests.get(url=f"http://{load_balancer_host}/get_data", params=message)
             logger.debug(response.content)
-            delieverers_all_data = response.json()
-            delieverer_dict=delieverers_all_data["d"]
-            all_delieverers=delieverers_all_data["ds"]
-            # delieverer_dict = json.loads(json_data)
-            return delieverer_dict,all_delieverers
+            deliverers_all_data = response.json()
+            deliverer_dict=deliverers_all_data["d"]
+            all_deliverers=deliverers_all_data["ds"]
+            # deliverer_dict = json.loads(json_data)
+            return deliverer_dict,all_deliverers
         except Exception as e:
             logger.error(f"no valid response. Retrying {i}")
             logger.error(e)
             sleep(1)
+    return None,None
 
 
 def get_closest_lb_addr(u, x, y):
@@ -184,18 +230,18 @@ def chop_request(sim_end_dt:datetime) -> dict:
         load_balancer_list_lock.release_read()
         load_balancer_host, lb_x,lb_y =get_closest_lb_addr(lb_s,value["x"],value["y"])
         # ask the closest load_balancer what deliverer to connect to
-        delieverer_dict,_ = get_cdn_access_point(load_balancer_host,value["x"],value["y"])
-        if not delieverer_dict:
+        deliverer_dict,_ = get_cdn_access_point(load_balancer_host,value["x"],value["y"])
+        if not deliverer_dict:
             exit(4)
         load_balancers_counter_lock.acquire_write()
         load_balancers_counter[load_balancer_host]=load_balancers_counter.get(load_balancer_host,0)+1
         load_balancers_counter_lock.release_write()
-        d_url=delieverer_dict['Host']
+        d_url=deliverer_dict['Host']
         value['d_url']=d_url
         value['lb_url']=load_balancer_host
         value['lbx']=lb_x
         value['lby']=lb_y
-        delieverers_data[d_url]=delieverer_dict
+        deliverers_data[d_url]=deliverer_dict
         logger.debug(f"Deliverer address {d_url}",)
         j=0
         while _dt < trsh_dt:
@@ -211,8 +257,8 @@ def chop_request(sim_end_dt:datetime) -> dict:
             i=i+1
     return SYM_CHUNK_REQ
 """
-def check_delieverer(addr):
-    if delieverers_data.get(addr,None):
+def check_deliverer(addr):
+    if deliverers_data.get(addr,None):
         get_closest_lb_addr(lb_s, value["x"], value["y"])
 """
 def get_load_balancers_data(mes, ms) -> str:
@@ -230,15 +276,15 @@ def get_random_coordinates():
     return x,y
 
 #TODO
-upstream_type="acquirer"
+upstream_type="deliverer"
 lb_type="load_balancer"
 served_requests=0
 failed_requests=0
-delieveres_counter={}
-delieverers_data={}
+deliveres_counter={}
+deliverers_data={}
 load_balancers_counter={}
-delieverer_cache=[]
-delieverer_cache_lock=ReaderWriterLock()
+deliverer_cache=[]
+deliverer_cache_lock=ReaderWriterLock()
 request_counter_lock=ReaderWriterLock()
 deliverers_lock=ReaderWriterLock()
 load_balancer_list_lock=ReaderWriterLock()
@@ -259,20 +305,20 @@ def reset_load_balancers_counter():
     load_balancers_counter=dict_0
     load_balancers_counter_lock.release_write()
 def reset_deliverers_counter():
-    global delieveres_counter
+    global deliveres_counter
     deliverers_lock.acquire_read()
-    dict_0 = dict.fromkeys(delieveres_counter, 0)
+    dict_0 = dict.fromkeys(deliveres_counter, 0)
     deliverers_lock.release_read()
 
     deliverers_lock.acquire_write()
-    delieveres_counter=dict_0
+    deliveres_counter=dict_0
     deliverers_lock.release_write()
 
 #load_balancers_lock=ReaderWriterLock()
 def update_connections():
     """update connections"""
     global load_balancer_connections
-    global delieverer_cache
+    global deliverer_cache
     logger.info("updating connections")
     lb_new= get_load_balancers_data(measurement, ms)
     load_balancer_list_lock.acquire_write()
@@ -280,14 +326,14 @@ def update_connections():
     load_balancer_list_lock.release_write()
     deliverers=set()
     for lb in lb_new["Host"].unique():
-        _,all_delieverers=get_cdn_access_point(lb,0,0)
-        logger.debug(f"load balancer: {lb} deliverers: {all_delieverers}")
+        _,all_deliverers=get_cdn_access_point(lb,0,0)
+        logger.debug(f"load balancer: {lb} deliverers: {all_deliverers}")
 
-        for d in  pd.DataFrame.from_dict(all_delieverers)["Host"].unique():
+        for d in  pd.DataFrame.from_dict(all_deliverers)["Host"].unique():
             deliverers.add(d)
-    delieverer_cache_lock.acquire_write()
-    delieverer_cache=list(deliverers)
-    delieverer_cache_lock.release_write()
+    deliverer_cache_lock.acquire_write()
+    deliverer_cache=list(deliverers)
+    deliverer_cache_lock.release_write()
 
 
 
@@ -299,18 +345,7 @@ def register_service():
     active=status
     status_lock.release_read()
     points=[]
-    point = ((Point("Active_Service").tag("Type", "S")
-              .tag("Host", url)
-              .time(datetime.now(timezone.utc))
-              .field("Active", 1)).field("x", 0.0).field("y", 0.0).field("pop_id","0")
-             .field("hits", 1)
-             .field("misses", 0)
-             .field("load", 1.0)
-             .field("id", "simulation" + "_" + url)
-             .field("down_stream_bandwidth", 0.0)
-             .field("color", 0.5))
-    logger.info(f"pop, 0, {type('0')}, load, 0,{type(0)}, color {"0"}{type(1.0)}")
-    points.append(point)
+
    # ms.client.write(points)
    # points = []
     #c = self.service.upstreams.get_counter()
@@ -321,7 +356,7 @@ def register_service():
 
 
     deliverers_lock.acquire_read()
-    dc=delieveres_counter.copy()
+    dc=deliveres_counter.copy()
     deliverers_lock.release_read()
 
     load_balancers_counter_lock.acquire_read()
@@ -346,8 +381,10 @@ def register_service():
         points.append(graph_point)
     #ms.client.write(points)
     #points=[]
+    all_reqs=0
     for d,v in dc.items():
-        channel_load = v/ delieverers_data[d]["down_stream_bandwidth"]
+        all_reqs+=v
+        channel_load = v/ deliverers_data[d]["down_stream_bandwidth"]
 
         #channel_load = c.get(u["Host"], 0) / u['down_stream_bandwidth']
         #channel_load=1.0
@@ -360,6 +397,17 @@ def register_service():
                        .field("request_no", v))
 
         points.append(graph_point)
+    point = ((Point("Active_Service").tag("Type", "S")
+                  .tag("Host", url)
+                  .time(datetime.now(timezone.utc))
+                  .field("Active", 1)).field("x", 0.0).field("y", 0.0).field("pop_id", "0")
+                 .field("hits", all_reqs)
+                 .field("misses", 0)
+                 .field("load", float(all_reqs))
+                 .field("id", "simulation" + "_" + url)
+                 .field("down_stream_bandwidth", 0.0)
+                 .field("color", 0.0))
+    points.append(point)
     #ms.client.write(points)
 
     retry = 10
@@ -394,9 +442,10 @@ if __name__ == "__main__":
 
     parser.add_argument("--influx_path", type=str, help="Address of influx server", default="127.0.0.1:8181")
     parser.add_argument("--simulation_start_time", type=str, help=" Simulation start time(2024-05-15_18:20:00)", default="2024-05-15_18:20:00")
-    parser.add_argument("--simulation_lenght", type=str, help="Length of the simulation (original time in secs(10))", default="3600")
+    parser.add_argument("--simulation_lenght", type=str, help="Length of the simulation (original time in secs(10))", default="60")
     parser.add_argument("--real_time", type=int, help="Simulation in real time(1) or fast(0)", default=1)
     parser.add_argument("--max_sessions", type=int, help="Maximum number of sessions (-1=no limit)", default=-1)
+    parser.add_argument("--load", type=str, help="CDN load: peak of normal (peak))", default="normal")
     args = parser.parse_args()
     #refresh_freq = args.time_resolution
     '''
@@ -454,7 +503,16 @@ if __name__ == "__main__":
     locations={}
     update_connections()
     register_service()
-    with open('tv_viewing_data.csv',mode='r') as source_file:
+    fn='tv_viewing_data.csv'
+    if args.load=="peak":
+        fn='peak_time_data.csv'
+        simulation_start_time=datetime.strptime("2024-05-15_19:00:00", format)
+        simulation_end_time = simulation_start_time + timedelta(seconds=int(args.simulation_lenght))
+
+
+    with open(fn,mode='r') as source_file:
+    #    reader = csv.reader(source_file)
+    #with open('tv_viewing_data.csv',mode='r') as source_file:
         reader = csv.reader(source_file,)
         next(reader, None)
         for row in reader:
@@ -473,8 +531,11 @@ if __name__ == "__main__":
     start_ts=datetime.now(timezone.utc)
     logger.info(f"Simulation STARTS -> {start_ts}")
     if args.real_time:
-        start_simulation(simulation_start_time, simulation_end_time, SYM_CHUNK_REQ, max_probe_n, ms)
+        logger.debug("Simulation in real time (start_simulation_2)")
+        start_simulation_2(simulation_start_time, simulation_end_time, SYM_CHUNK_REQ, max_probe_n, ms)
     else:
+        logger.debug("Simulation  fast (start_simulation_fast)")
+
         start_simulation_fast(simulation_start_time, simulation_end_time, SYM_CHUNK_REQ, max_probe_n,ms)
     end_ts=datetime.now(timezone.utc)
     logger.info(f"Simulation ENDS ->{datetime.now(timezone.utc)}")

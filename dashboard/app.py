@@ -155,4 +155,4 @@ if __name__ == '__main__':
     refresh_freq=args.influx_path
     influx_client=connect_influx(args.influx_path,"CDN")
     # '0.0.0.0' makes it accessible within the Docker network
-    app.run(host='0.0.0.0', port=5000,debug=True)
+    app.run(host='0.0.0.0', port=8888,debug=True)

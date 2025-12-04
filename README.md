@@ -61,12 +61,12 @@ How do we monitor **user patters**?
 - **consistent hashing** for the second layer (```deliverer```->```aquirer```), route from first layer to 
 
 
-- **Network distance** and **load balancing** to find delieverer
+- **Network distance** and **load balancing** to find deliverer
 
 
 telegram measurements regarding the 
 
-### Data delievery
+### Data delivery
 - ux- cdn for tv service not standard c-cdn
 - video file over http?
 - why? not designed for that, not optimal:
@@ -126,7 +126,7 @@ logs are too big - need to work with them on ES servers
 
 
 ## Stack:
-simulation->loadbalancer->delieverer->acquirerer->fetcher->origin
+simulation->loadbalancer->deliverer->acquirerer->fetcher->origin
 
 ![Simulation v1](./docs/cdn_v1.png "v1 architecture")
 
@@ -237,6 +237,29 @@ Planned development - status:
     - categorize VOD according to popularity
 
 
+## Statistics and visualisation:
+
+colleted statistics:
+all quantities are counted for the predefined time window.(10s by default) 
+- nodes:
+    - **cache hit ratio** - hits and misses
+    - **load** - all requests(=hits + misses) / service capacity
+    - **color** =load
+- edges
+    - **color**=**channel load** - all requests / capacity of the channel
+    - **request_no** number of all requests
+
+- ```time_resolution```: setup refresh rate for each service
+- based on ```time_resolution``` - ```service_capacity``` and ```down_stream_bandwidth``` how many request a service can serve and how many requests can be served on the downstream channels.
+  - **nodes= cache servers**
+    - now these are numbers, that is, the actual workload/communication load **can exceed these limits**.
+    - on the grafana visualisation: - absolut workload is displayed as ```mainstat```, averaged over the time window (that is, if Grafana's window is 30 seconds and ```time_resolution``` is 10 seconds, the workload displayed is expected to be the average of 3 period) 
+    - as ```secondarystat``` the cache hit ratio is displayed.
+      - **relative load** is displayed as  the proportion of arcs around the graph nodes, green is free capacity, while  red means used capacity.
+    - ```highlighted``` (that is drawn by red color) we show whether the node is operational or in standby mode
+  - **edges=communication channels**
+    - on the edges of the graph, the number of requests that were served is displayed as ```mainstat```, while as ```secondarystat``` again the percentage of the workload limit is displayed.
+
 Techical:
 
 - 
@@ -254,7 +277,6 @@ TODOs:
 - 
 
 Elements of resilience:
-- how many parallel nodes are running - only displayed js dashboard
 - if a request fails attempt to redirect - refreshing connections - if no connections are available -mark node as inactive
   - soft shot down - then active is 0 but there are still upstreams then return requests
         - thus we redirect after next update round 

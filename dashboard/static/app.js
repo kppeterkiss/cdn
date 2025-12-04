@@ -21,56 +21,83 @@ document.addEventListener('DOMContentLoaded', () => {
     /**
      * Renders the list of services into the DOM.
      * @param {Array} services - An array of service objects.
-     */
-    function renderServices(services) {
-        // Clear previous content
-        servicesContainer.innerHTML = '';
+     */// ... existing code ...
+        function renderServices(services) {
+            // Clear previous content
+            servicesContainer.innerHTML = '';
 
-        if (!services || services.length === 0) {
-            servicesContainer.innerHTML = '<p>No active services found.</p>';
-            return;
-        }
-
-        services.forEach(service => {
-            // Create the main card element
-            const card = document.createElement('div');
-            card.className = 'service-card';
-
-            // Apply background color based on status
-            // Assumes status '0' is red, anything else is green
-            const statusClass = service.status == 0 ? 'status-red' : 'status-green';
-            card.classList.add(statusClass);
-
-            // Build the card's inner HTML
-            let attributesHTML = '';
-            // Loop over all properties of the service object
-            for (const [key, value] of Object.entries(service)) {
-                // Bold the Host attribute as requested
-                if (key.toLowerCase() === 'host') {
-                    attributesHTML += `<p><strong>${key}:</strong> <strong>${value}</strong></p>`;
-                } else {
-                    attributesHTML += `<p><strong>${key}:</strong> ${value}</p>`;
-                }
+            if (!services || services.length === 0) {
+                servicesContainer.innerHTML = '<p>No active services found.</p>';
+                return;
             }
 
-            card.innerHTML = `
-                <h3>${service.name || service.Host || 'Unknown Service'}</h3>
-                <div class="attributes">
-                    ${attributesHTML}
-                </div>
-                <div class="actions">
-                    <button class="btn-activate" onclick="setStatus('${service.Host}', 1)">
-                        Activate (Status: 1)
-                    </button>
-                    <button class="btn-deactivate" onclick="setStatus('${service.Host}', 0)">
-                        Deactivate (Status: 0)
-                    </button>
-                </div>
-            `;
+            // Group services by pop_id
+            const groupedServices = {};
+            services.forEach(service => {
+                const popId = service.pop_id || 'Other';
+                if (!groupedServices[popId]) {
+                    groupedServices[popId] = [];
+                }
+                groupedServices[popId].push(service);
+            });
 
-            servicesContainer.appendChild(card);
-        });
-    }
+            // Render each group
+            Object.keys(groupedServices).sort().forEach(popId => {
+                const groupWrapper = document.createElement('div');
+                groupWrapper.className = 'pop-group';
+                groupWrapper.style.marginBottom = '20px';
+                groupWrapper.innerHTML = `<h3>POP ID: ${popId}</h3>`;
+
+                const groupContainer = document.createElement('div');
+                groupContainer.style.display = 'flex';
+                groupContainer.style.flexWrap = 'wrap';
+                groupContainer.style.gap = '10px';
+
+                groupedServices[popId].forEach(service => {
+                    // Create the main card element
+                    const card = document.createElement('div');
+                    card.className = 'service-card';
+
+                    // Apply background color based on Active attribute
+                    // Active is 1 -> light green, 0 -> light red
+                    const isActive = service.Active == 1;
+                    const statusClass = isActive ? 'status-green' : 'status-red';
+                    card.classList.add(statusClass);
+
+                    // Build the card's inner HTML
+                    let attributesHTML = '';
+                    // Loop over all properties of the service object
+                    for (const [key, value] of Object.entries(service)) {
+                        // Bold the Host attribute as requested
+                        if (key.toLowerCase() === 'host') {
+                            attributesHTML += `<p><strong>${key}:</strong> <strong>${value}</strong></p>`;
+                        } else {
+                            attributesHTML += `<p><strong>${key}:</strong> ${value}</p>`;
+                        }
+                    }
+
+                    card.innerHTML = `
+                        <h3>${service.name || service.Host || 'Unknown Service'}</h3>
+                        <div class="attributes">
+                            ${attributesHTML}
+                        </div>
+                        <div class="actions">
+                            <button class="btn-activate" onclick="setStatus('${service.Host}', 1)">
+                                Activate (Status: 1)
+                            </button>
+                            <button class="btn-deactivate" onclick="setStatus('${service.Host}', 0)">
+                                Deactivate (Status: 0)
+                            </button>
+                        </div>
+                    `;
+
+                    groupContainer.appendChild(card);
+                });
+
+                groupWrapper.appendChild(groupContainer);
+                servicesContainer.appendChild(groupWrapper);
+            });
+        }
 
     /**
      * Sends a request to the backend to change a service's status.

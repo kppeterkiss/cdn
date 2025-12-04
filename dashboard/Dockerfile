@@ -12,7 +12,7 @@ RUN pip install --no-cache-dir -r  dashboard/requirements.txt
 
 # Copy the rest of the application code into the container
 # Expose the port the app will run on
-EXPOSE 5000
+EXPOSE 8888
 
 # Command to run the application using Gunicorn (a production-ready server)
 #CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app:app"]

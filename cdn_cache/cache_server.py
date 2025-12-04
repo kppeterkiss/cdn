@@ -9,6 +9,7 @@ import time
 import socket
 from gc import get_count
 
+import pandas as pd
 import requests
 from cachetools import cached, LRUCache, LFUCache
 from flask import Flask, jsonify, request
@@ -93,6 +94,8 @@ class RequestRouter:
         - add location of the router from CL arguments, or- if they are not present from the location of the FIRST upstream service.
             If it does not have upstream - that is it is an 'origin' and did not get coordinates as CL parameters they are set to (0,0)
         - Instantiation a consistent hashing object, and adding all upstream services to it."""
+        self.start_up=True
+        self.time_resolution=kwargs['time_resolution']
         self.routing_method=kwargs['upstream_routing']
         self.upstream_type=kwargs['upstream_service_type']
         self.counter_lock=ReaderWriterLock()
@@ -117,8 +120,13 @@ class RequestRouter:
         """updating the upstream services TODO periodical update for service stack resilience"""
         logger.info( "updating upstream...")
         u=self.discover_upsteams()
+        self.router_lock.acquire_read()
         ch = copy.deepcopy( self.consistent_hashing)
-        ch.update_nodes(self.upstreams["Host"].to_list())
+        self.router_lock.release_read()
+        if u.empty:
+            ch=ConsistentHashing()
+        else:
+            ch.update_nodes(self.upstreams["Host"].to_list())
         self.router_lock.acquire_write()
         self.upstreams=u
         self.consistent_hashing=ch
@@ -137,13 +145,15 @@ class RequestRouter:
             stop = "2261-05-29T00:00:00Z"
             # Get current datetime and format it
             now = datetime.now(timezone.utc)
-            stop = (now+timedelta(minutes=3)).isoformat()
-            start=(now-timedelta(minutes=3)).isoformat()
+            stop = (now+timedelta(seconds=self.time_resolution*2)).isoformat()
+            start=(now-timedelta(seconds=self.time_resolution*2)).isoformat()
             formatted_date = now.strftime('%Y-%m-%d %H:%M:%S')
             measurement = 'Active_Service'
-            sql_query = f'SELECT * FROM "{measurement}" WHERE "Type" = \'{self.upstream_type.upper()[:1]}\'AND "pop_id" = \'{self.pop_id}\' AND time >= \'{start}\' AND time <= \'{stop}\''
+            sql_query = f'SELECT * FROM "{measurement}" WHERE "Type" = \'{self.upstream_type.upper()[:1]}\'AND "pop_id" = \'{self.pop_id}\'AND "Active" = \'{1}\' AND time >= \'{start}\' AND time <= \'{stop}\' '
             logger.info( sql_query)
-            retry = 10
+            retry=1
+            if self.start_up:
+                retry = 10
             i = 0
             while i < retry:
                 try:
@@ -155,13 +165,14 @@ class RequestRouter:
                     logger.error(f"Query failed: {e}")
                 time.sleep(3)
                 i += 1
-            if i == retry:
+            if (i == retry) and self.start_up:
                 logger.error(f"Stack failed... retry limit reached.")
                 exit(1)
 
             if table.empty:
                 logger.warning(f"No service {type} found.")
-                exit(1)
+                #exit(1)
+                return table
 
             # tables = query_api.query(sql_query)
             """
@@ -169,6 +180,7 @@ class RequestRouter:
             for _,r in table.drop_duplicates().iterrows():
                 res.append(ConnectionStub(r['Host'],r["x"],r["y"]))
             """
+            self.start_up=False
             table=table.drop(columns=['time','hits','misses','load'])
             return table.drop_duplicates()
 
@@ -385,15 +397,17 @@ class NService:
     def get_service_report(self, measurement):
         h=self.service.cache_stats.hits
         m=self.service.cache_stats.misses
+        load=(h+m)/self.service.service_capacity
+
         if self.service_type == "origin":
             h=h+m
             m=0
+            load=0.0
             x = self.service.x
             y = self.service.y
         else:
             x = self.service.upstreams.x
             y = self.service.upstreams.y
-        load=(h+m)/self.service.service_capacity
         '''
         color="red"
         if load<0.4:
