@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: InfluxDB-3
+    type: influxdb
+    access: proxy
+    uid: cdn-influxdb-3-uid
+    url: http://influxdb3-core:8181
+    jsonData:
+      version: SQL
+      organization: "ELTE"
+      dbName: "CDN"           # Use dbName instead of defaultBucket for v3 SQL
+      tlsSkipVerify: true    # This toggles "Skip TLS Verify / Insecure connection"
+    secureJsonData:
+      token: "apiv3_bUkzmjxXF6zW4E6J-3syy9nxP3td39mZP99j9Aja_fDCI47bpEB_uIaI-OS0G8Xwygq2t0zpkhcFLCS3fcNPpg"
+    editable: true

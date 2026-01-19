@@ -26,14 +26,13 @@ services:
       #- type: bind
       #  source: ./influx_init/init-influxdb.sh
       #  target: /docker-entrypoint-initdb.d/init-influxdb.sh
-      - type: bind
-        source: ./db/influxdb3-core/data
-        target: /var/lib/influxdb3/data
-      - type: bind
-        source: ./db/influxdb3-core/plugins
-        target: /var/lib/influxdb3/plugins
-      - type: bind
-        source: ./admin_token.json
+      - influx_data:/var/lib/influxdb3/data
+      - influx_plugins:/var/lib/influxdb3/plugins
+    environment:
+      INFLUXDB_DATABASE_NAME: CDN
+      INFLUXDB_DATA_DIR: /var/lib/influxdb3
+    secrets:
+      - source: admin_token
         target: /var/lib/influxdb3/admin_token.json
     networks:
       - sim
@@ -45,11 +44,19 @@ services:
     ports:
       - '3000:3000'
     volumes:
-      - ./db/grafana-storage:/var/lib/grafana
+      - ${PROJECT_ROOT:-.}/grafana/datasources:/etc/grafana/provisioning/datasources
+      - ${PROJECT_ROOT:-.}/grafana/dashboards/dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml
+      - ${PROJECT_ROOT:-.}/grafana/dashboards/json:/etc/grafana/provisioning/dashboards/json
+      #- /app/grafana/datasources:/etc/grafana/provisioning/datasources
+      # 1. Mount the provisioning config (YAML)
+      #- /app/grafana/dashboards/dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml
+      # 2. Mount the directory containing your dashboard JSONs
+      #- /app/grafana/dashboards/json:/etc/grafana/provisioning/dashboards/json
+      - grafana_storage:/var/lib/grafana
     depends_on:
-      - influxdb3-core
+        - influxdb3-core
     networks:
-    -  sim
+        - sim
   origin_1:
     build:
       context: ./
@@ -130,89 +137,6 @@ services:
     depends_on:
       - aquirer_1_2
 
-#########################  pop 2
-  origin_2:
-    build:
-      context: ./
-      dockerfile: ./cdn_cache/Dockerfile
-    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "origin","--location","(50,50)","--pop_id","2"]
-
-    networks:
-      - sim
-
-    depends_on:
-      - grafana
-
-  fetcher_2_1:
-    build:
-      context: ./
-      dockerfile: ./cdn_cache/Dockerfile
-    command: [ "python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "fetcher","--upstream_service_type","origin","--port", "5001", "--pop_id","2" ]
-    networks:
-      - sim
-    depends_on:
-      - origin_2
-
-  fetcher_2_2:
-    build:
-      context: ./
-      dockerfile: ./cdn_cache/Dockerfile
-    command: [ "python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "fetcher","--upstream_service_type","origin","--port", "5001", "--pop_id","2" ]
-    networks:
-      - sim
-    depends_on:
-      - fetcher_2_1
-
-  acquirer_2_1:
-    build:
-      context: ./
-      dockerfile: ./cdn_cache/Dockerfile
-    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "acquirer","--upstream_service_type","fetcher","--port", "5001","--pop_id","2"]
-    networks:
-      - sim
-    depends_on:
-      - fetcher_2_2
-
-  acquirer_2_2:
-    build:
-      context: ./
-      dockerfile: ./cdn_cache/Dockerfile
-    command: [ "python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "acquirer","--upstream_service_type","fetcher","--port", "5001", "--pop_id","2" ]
-    networks:
-      - sim
-    depends_on:
-      - acquirer_2_1
-
-  deliverer_2_1:
-    build:
-      context: ./
-      dockerfile: ./cdn_cache/Dockerfile
-    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "deliverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing","--pop_id","2"]
-    networks:
-      - sim
-    depends_on:
-      - acquirer_2_2
-
-  deliverer_2_2:
-    build:
-      context: ./
-      dockerfile: ./cdn_cache/Dockerfile
-    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "deliverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing","--pop_id","2"]
-    networks:
-      - sim
-    depends_on:
-      - deliverer_2_1
-
-  load_balancer_2:
-    build:
-      context: ./
-      dockerfile: ./cdn_cache/Dockerfile
-    command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "load_balancer","--upstream_service_type","deliverer","--port", "5001","--upstream_routing","hashing","--pop_id","2"]
-    networks:
-      - sim
-
-    depends_on:
-      - deliverer_2_2
 
 
   simulation:
@@ -224,7 +148,7 @@ services:
     #command: ["python","-m","simulation.simulation",  "--influx_path","http://influxdb3-core:8181","--simulation_start_time","2024-05-15_18:20:00","--simulation_lenght","180","--real_time","1","--load","peak"]
     command: ["python","-m","simulation.simulation",  "--influx_path","http://influxdb3-core:8181","--simulation_start_time","2024-05-15_18:20:00","--simulation_lenght","180","--real_time","1","--load","normal"]
     depends_on:
-      - load_balancer_2
+      - load_balancer_1
 
   dashboard:
     build:
@@ -240,3 +164,11 @@ services:
       - sim         # Connect to the shared network
     depends_on:
       - simulation
+volumes:
+  influx_data:
+  influx_plugins:
+  grafana_storage:
+
+secrets:
+  admin_token:
+    file: admin_token.json

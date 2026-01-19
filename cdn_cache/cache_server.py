@@ -312,7 +312,7 @@ class NService:
 
     def run(self, port=5000):
         # Run the Flask app
-        self.app.run( host='0.0.0.0', port=port)
+        self.app.run( host='0.0.0.0', port=port,debug=False,threaded=True)
 
 
 
