@@ -1,4 +1,0 @@
-fastapi
-uvicorn
-httpx
-prometheus_fastapi_instrumentator

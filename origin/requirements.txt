@@ -1,5 +1,0 @@
-influxdb3-python
-flask
-pytz
-requests
-pandas

@@ -1,5 +1,0 @@
-fastapi
-uvicorn
-httpx
-docker
-prometheus_fastapi_instrumentator
