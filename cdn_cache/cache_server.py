@@ -321,9 +321,17 @@ class NService:
         return self.service.get_data(tuple(key.items()))
         # other direction dict(dict_to_tuple)
     def get_service_ip(self):
+        try:
+            hostname = os.getenv("HOSTNAME", "")
+            service_name = hostname.split(".")[0]
+            print("Service name:", service_name)
+            return service_name
+        except Exception as e:
+            logger.warning(f"Docker Hostname resolution failed: {e}")
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
         return s.getsockname()[0]
+
     def get_edge_id(self,upstream_url):
         return f"{upstream_url}<-{self.service_url}"
 

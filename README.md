@@ -154,7 +154,43 @@ Generated requests based on real data distribution:
 
 
 
+## run simulation in swarm mode:
+# build service images and push to dockerhub
+(from root, in case there have been changes)
+```bash
+docker build --no-cache -t kppeterkiss/cdn-cache -f cdn_cache/Dockerfile .
+docker build --no-cache -t kppeterkiss/cdn-simulation -f simulation/Dockerfile .
+docker build --no-cache -t kppeterkiss/cdn-dashboard -f dashboard/Dockerfile .
+```
+where kppeterkiss is my dockerhub username.
 
+```bash
+docker push kppeterkiss/cdn-cache
+docker push kppeterkiss/cdn-simulation
+docker push kppeterkiss/cdn-dashboard 
+```
+
+***!!! stack deploy will always use the latest version in docker hub !!!***
+
+# create configs for grafana
+
+
+```bash
+    docker config create dashboard_json ./grafana/dashboards/json/graph-and-load.json   
+    docker config create dashboards_yaml ./grafana/dashboards/dashboards.yaml
+    docker config create influx_yaml ./grafana/datasources/influxdb.yaml
+```
+
+Question: ahould we create secret separately?
+
+# start
+
+- ```docker swarm init```
+- ```docker stack deploy -c swarm/docker-compose.yml sim_stack
+- ```
+
+# remove
+- ```docker stack rm sim_stack```
 ![Explorer connection](./docs/iflux-explorer-docker.png "Explorer connection")
 
 

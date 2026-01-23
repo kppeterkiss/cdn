@@ -1,4 +1,5 @@
 import json
+import logging
 #import pandas
 from time import sleep
 
@@ -6,6 +7,13 @@ from influxdb_client_3 import InfluxDBClient3, Point, write_client_options, Writ
 
 import socket
 import os, datetime, pytz
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    level=logging.DEBUG
+)
+
 
 from pandas.io.sql import table_exists
     # With batching mode, define callbacks to execute after a successful or
@@ -47,13 +55,13 @@ class Micro_service:
 
 
     def __init__(self):
-        print("Current working directory:", os.getcwd())
+        logger.debug(f"Current working directory:{ os.getcwd()}")
         if os.environ.get("${INFLUXDB_TOKEN}"):
-            print("Environment variable INFLUXDB_TOKEN is set.")
+            logger.debug(f"Environment variable INFLUXDB_TOKEN is set.")
             pass
         with open('./admin_token.json') as f:
             d=json.load(f)
-            print("setting INFLUXDB_TOKEN ->", d['token'])
+            logger.debug(f"setting INFLUXDB_TOKEN -> {d['token']}")
             os.environ["INFLUXDB_TOKEN"] = d['token']
         self.client=None
 
@@ -64,14 +72,15 @@ class Micro_service:
         #client = InfluxDBClient(url=Influx_db_url, token=token )
         self.client = InfluxDBClient3(host=Influx_db_url, token=os.environ.get("INFLUXDB_TOKEN"),database=db,write_client_options=wco)
         for trial in range(3):
-            print(f"Influx Connection Trial {trial+1}")
+            logger.debug(f"Influx Connection Trial {trial+1}")
             try:
                 if self.client.get_server_version():
+
                     #self.client.__del__()
                     return True
             except Exception as e:
-                print(f"InfluxDB connection failed: {e}")
-                print(f"InfluxDB connection retry in 3 seconds")
+                logger.warn(f"InfluxDB connection failed: {e}")
+                logger.warn(f"InfluxDB connection retry in 3 seconds")
                 sleep(3)
 
         del self.client
@@ -237,11 +246,11 @@ class Micro_service:
             sleep(3)
             i+=1
         if i==retry:
-            print(f"Stack failed... retry limit reached.")
+            logger.error(f"Stack failed... retry limit reached.")
             exit(1)
 
         if table.empty:
-            print(f"no service {type} found.")
+            logger.warn(f"no service {type} found.")
             exit(1)
 
         #tables = query_api.query(sql_query)

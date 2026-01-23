@@ -1,13 +1,12 @@
 import argparse
 import json
-import pandas
 import os
 from datetime import timedelta, datetime, timezone
 import time
 
-
+import pandas as pd
 import requests
-from flask import Flask, jsonify, render_template, request, abort
+from flask import Flask, jsonify, render_template, request, abort, Response
 from influxdb_client_3 import InfluxDBClient3, Point
 from requests.exceptions import RequestException
 import logging
@@ -15,7 +14,7 @@ import logging
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s',
-    level=logging.INFO
+    level=logging.DEBUG
 )
 
 # Load configuration
@@ -89,27 +88,35 @@ def get_services():
     """API endpoint to get the list of services from InfluxDB."""
     try:
         global influx_client
-        # Query InfluxDB 3 using SQL
-        #sql_query = f'SELECT * FROM "{measurement}" WHERE "Type" = \'{self.upstream_type.upper()[:1]}\'AND "pop_id" = \'{self.pop_id}\' AND time >= \'{start}\' AND time <= \'{stop}\''
+
         now = datetime.now(timezone.utc)
         stop = (now + timedelta(minutes=3)).isoformat()
         start = (now - timedelta(minutes=3)).isoformat()
         query = f'SELECT * FROM "Active_Service" WHERE time >= \'{start}\' AND time <= \'{stop}\''
         logger.info(f"Query: {query}")
-        reader = influx_client.query(query=query, language='sql')
 
-        # Convert the PyArrow Table to a list of dictionaries
-        services = reader.to_pandas()
-        logger.info(f"Services: {services}")
-        services=services.sort_values(['Host', 'time'])
-        last_rows = services.groupby('Host', as_index=False).last()
-        services =last_rows.to_dict('records')
-        return jsonify(services)
+        reader = influx_client.query(query=query, language='sql')
+        services_df = reader.to_pandas()
+
+        if services_df is None or services_df.empty:
+            return jsonify([])
+
+        services_df = services_df.sort_values(['Host', 'time'])
+        last_rows = services_df.groupby('Host', as_index=False).last()
+
+        # Ensure time is readable (optional, but nice)
+        if 'time' in last_rows.columns:
+            last_rows['time'] = last_rows['time'].astype(str)
+
+        # IMPORTANT: Pandas will emit NaN as null in JSON
+        json_body = last_rows.to_json(orient='records', date_format='iso')
+
+        return Response(json_body, mimetype='application/json')
 
     except Exception as e:
-        logging.error(f"Error querying InfluxDB: {e}")
+        logger.exception("Error querying InfluxDB")
         return jsonify({"error": str(e)}), 500
-
+# ... existing code ...
 
 @app.route('/api/set_status')
 def set_service_status():

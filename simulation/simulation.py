@@ -25,7 +25,7 @@ import asyncio
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s',
-    level=logging.INFO
+    level=logging.DEBUG
 )
 
 sessions = {}
@@ -193,14 +193,14 @@ def get_cdn_access_point(load_balancer_host,x,y):
         try:
             # lb_addr=get_cdn_access_point(lb_addr)
             response = requests.get(url=f"http://{load_balancer_host}/get_data", params=message)
-            logger.debug(response.content)
+            logger.debug(f"Response from LB: {response.content}\n Text: {response.text}")
             deliverers_all_data = response.json()
             deliverer_dict=deliverers_all_data["d"]
             all_deliverers=deliverers_all_data["ds"]
             # deliverer_dict = json.loads(json_data)
             return deliverer_dict,all_deliverers
         except Exception as e:
-            logger.error(f"no valid response. Retrying {i}")
+            logger.error(f"No valid response from LB ({load_balancer_host}). Retrying {i}")
             logger.error(e)
             sleep(1)
     return None,None
@@ -265,10 +265,6 @@ def get_load_balancers_data(mes, ms) -> str:
     """ we query all the available load_balancers"""
     lb_s = ms.Query_Services_URL(mes,'L')
     return lb_s
-def get_load_balancers_data(mes, ms) -> str:
-    """ we query all the available load_balancers"""
-    lb_s = ms.Query_Services_URL(mes,'L')
-    return lb_s
 
 def get_random_coordinates():
     x=random.uniform(-100,100)
@@ -327,7 +323,7 @@ def update_connections():
     deliverers=set()
     for lb in lb_new["Host"].unique():
         _,all_deliverers=get_cdn_access_point(lb,0,0)
-        logger.debug(f"load balancer: {lb} deliverers: {all_deliverers}")
+        logger.debug(f"Load balancer: {lb} deliverers: {all_deliverers}")
 
         for d in  pd.DataFrame.from_dict(all_deliverers)["Host"].unique():
             deliverers.add(d)
@@ -436,6 +432,9 @@ def register_service():
 
 
 if __name__ == "__main__":
+    logger.info("Starting simulation - waiting 10 for stack startup.")
+    sleep(10)
+    logger.info("Starting simulation - trying to connect to InfluxDB")
 
     format = '%Y-%m-%d_%H:%M:%S'
     parser = argparse.ArgumentParser(description="A simple example script.")
@@ -480,7 +479,9 @@ if __name__ == "__main__":
     except:
         logger.error("Unable to cast 1st parameter as time or 2nd parmereter as duration (min).")
         sys.exit(2)
-
+    logger.info("Starting simulation - waiting 10 for stack startup.")
+    sleep(10)
+    logger.info("Starting simulation - trying to connect to InfluxDB")
     ms = Micro_service.Micro_service()
     url=ms.Get_my_ip_address()
 
@@ -501,15 +502,22 @@ if __name__ == "__main__":
     max_line=-1
 
     locations={}
+    logger.debug(f"Looking for connections -> ...")
+
     update_connections()
+    logger.debug(f"Looking for connections -> DONE")
+    logger.debug(f"Registering sim node in influx -> ...")
+
     register_service()
+    logger.debug(f"Registering sim node in influx -> DONE")
+
     fn='tv_viewing_data.csv'
     if args.load=="peak":
         fn='peak_time_data.csv'
         simulation_start_time=datetime.strptime("2024-05-15_19:00:00", format)
         simulation_end_time = simulation_start_time + timedelta(seconds=int(args.simulation_lenght))
 
-
+    logger.debug(f"Reading input {fn} -> ...")
     with open(fn,mode='r') as source_file:
     #    reader = csv.reader(source_file)
     #with open('tv_viewing_data.csv',mode='r') as source_file:
@@ -525,8 +533,13 @@ if __name__ == "__main__":
                 read_lines =read_lines+1
             if (max_line!=-1) and  (read_lines >=max_line):
                 break
+    logger.debug(f"Reading input {fn} -> DONE")
+
+    logger.debug("Creating request packages -> ...")
 
     SYM_CHUNK_REQ = chop_request(simulation_end_time)
+    logger.debug("Creating request packages -> DONE")
+
     del sessions
     start_ts=datetime.now(timezone.utc)
     logger.info(f"Simulation STARTS -> {start_ts}")

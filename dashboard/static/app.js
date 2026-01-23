@@ -1,22 +1,35 @@
 document.addEventListener('DOMContentLoaded', () => {
     const servicesContainer = document.getElementById('services-container');
 
+    const apiUrl = (path) => new URL(path, window.location.origin).toString();
+
     /**
      * Fetches service data from the backend and renders it.
      */
     async function fetchServices() {
         try {
-            const response = await fetch('/api/services');
+            const response = await fetch(apiUrl('/api/services'), { cache: 'no-store' });
+
+            const bodyText = await response.text(); // read ONCE
+
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                throw new Error(`HTTP ${response.status}. Body: ${bodyText.substring(0, 500)}`);
             }
-            const services = await response.json();
+
+            let services;
+            try {
+                services = JSON.parse(bodyText);
+            } catch (e) {
+                throw new Error(`Response was not valid JSON. Body: ${bodyText.substring(0, 500)}`);
+            }
+
             renderServices(services);
         } catch (error) {
             console.error("Failed to fetch services:", error);
-            servicesContainer.innerHTML = '<p style="color: red;">Could not load services. Is the backend running?</p>';
+            servicesContainer.innerHTML = '<p style="color: red;">Could not load services. Check backend /api/services response.</p>';
         }
     }
+
 
     /**
      * Renders the list of services into the DOM.
@@ -105,35 +118,36 @@ document.addEventListener('DOMContentLoaded', () => {
      * @param {string} host - The host of the service (e.g., "service-a:8000").
      * @param {number} status - The new status (1 or 0).
      */
-    window.setStatus = async (host, status) => {
+window.setStatus = async (host, status) => {
         if (!host) {
             alert('Error: Service host is unknown.');
             return;
         }
 
         try {
-            const response = await fetch(`/api/set_status?host=${host}&status=${status}`);
-            const result = await response.json();
+            const url = apiUrl(`/api/set_status?host=${encodeURIComponent(host)}&status=${encodeURIComponent(status)}`);
+            const response = await fetch(url, { cache: 'no-store' });
+
+            const text = await response.text();
+            let result;
+            try {
+                result = JSON.parse(text);
+            } catch {
+                throw new Error(`Non-JSON response: ${text.substring(0, 500)}`);
+            }
 
             if (!response.ok) {
-                throw new Error(result.error || 'Failed to set status');
+                throw new Error(result.error || `Failed to set status (HTTP ${response.status})`);
             }
 
             console.log('Status set successfully:', result);
-            // Refresh the service list immediately after action
             fetchServices();
-
         } catch (error) {
             console.error('Error setting status:', error);
             alert(`Failed to set status for ${host}: ${error.message}`);
         }
     };
 
-    // --- Initial Load and Polling ---
-
-    // Fetch data immediately on load
     fetchServices();
-
-    // Set up polling to refresh data every 5 seconds (5000 ms)
     setInterval(fetchServices, 5000);
 });
