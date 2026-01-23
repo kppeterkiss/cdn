@@ -154,8 +154,8 @@ Generated requests based on real data distribution:
 
 
 
-## run simulation in swarm mode:
-# build service images and push to dockerhub
+# run simulation in swarm mode:
+## build service images and push to dockerhub
 (from root, in case there have been changes)
 ```bash
 docker build --no-cache -t kppeterkiss/cdn-cache -f cdn_cache/Dockerfile .
@@ -172,7 +172,7 @@ docker push kppeterkiss/cdn-dashboard
 
 ***!!! stack deploy will always use the latest version in docker hub !!!***
 
-# create configs for grafana
+## create configs for grafana
 
 
 ```bash
@@ -183,14 +183,14 @@ docker push kppeterkiss/cdn-dashboard
 
 Question: ahould we create secret separately?
 
-# start
+## start
 
 - ```docker swarm init```
-- ```docker stack deploy -c swarm/docker-compose.yml sim_stack
-- ```
+- ```docker stack deploy -c swarm/docker-compose.yml sim_stack```
 
-# remove
+## remove
 - ```docker stack rm sim_stack```
+
 ![Explorer connection](./docs/iflux-explorer-docker.png "Explorer connection")
 
 
