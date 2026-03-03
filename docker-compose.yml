@@ -97,6 +97,27 @@ services:
     command: ["python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "deliverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing"]
     networks:
       - sim
+  fetcher_1_2:
+    image: "kppeterkiss/cdn-cache"
+    command: [ "python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "fetcher","--upstream_service_type","origin","--port", "5001" ]
+    networks:
+      - sim
+    depends_on:
+      - origin_1
+
+  aquirer_1_2:
+    image: "kppeterkiss/cdn-cache"
+    command: [ "python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "acquirer","--upstream_service_type","fetcher","--port", "5001" ]
+    networks:
+      - sim
+    depends_on:
+      - fetcher_1_1
+
+  deliverer_1_2:
+    image: "kppeterkiss/cdn-cache"
+    command: [ "python","-m", "cdn_cache.cache_server", "--influx_path", "http://influxdb3-core:8181", "--service_type", "deliverer","--upstream_service_type","acquirer","--port", "5001","--upstream_routing","hashing" ]
+    networks:
+      - sim
 
 
   load_balancer_1:
@@ -106,7 +127,12 @@ services:
       - sim
 
     depends_on:
-      - deliverer_1_1
+      - deliverer_1_2
+#====
+
+#====
+
+
   simulation:
     image: "kppeterkiss/cdn-simulation"
     networks:

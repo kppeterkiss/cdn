@@ -1,10 +1,47 @@
+# CDN DT
+
 This project, **CDN_DT**, is a Digital Twin (DT) platform designed to simulate and analyze Content Delivery Networks (CDN). It leverages real-world data distributions to model traffic, cache performance, and network resilience, providing a visual and data-driven environment for optimizing content delivery strategies.
 
 The following is a comprehensive README for the project.
 
 ***
 
-# CDN_DT: Content Delivery Network Digital Twin
+## Table of Contents
+
+- [CDN_DT: Content Delivery Network Digital Twin](#cdn_dt-content-delivery-network-digital-twin)
+- [🚀 Overview](#-overview)
+  - [Key Features](#key-features)
+- [🛠 Tech Stack](#-tech-stack)
+- [📂 Project Structure](#-project-structure)
+- [🏃 Getting Started](#-getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Running the Simulation Locally](#running-the-simulation-locally)
+  - [Accessing the Dashboard](#accessing-the-dashboard)
+- [📊 Simulation Logic](#-simulation-logic)
+  - [Metrics Collected](#metrics-collected)
+- [🎓 Contributors](#-contributors)
+- [Implementation](#implementation)
+  - [Stack:](#stack)
+  - [Simulation:](#simulation)
+  - [Deployment Options](#deployment-options)
+    - [Docker Compose](#docker-compose)
+    - [Docker Swarm](#docker-swarm)
+      - [build service images and push to dockerhub](#build-service-images-and-push-to-dockerhub)
+      - [create configs for grafana](#create-configs-for-grafana)
+      - [start](#start)
+      - [remove](#remove)
+  - [Statistics and visualisation:](#statistics-and-visualisation)
+  - [Creating service stack architecture:](#creating-service-stack-architecture)
+  - [Parameterizing `cdn_cache.cache_server` instances](#parameterizing-cdn_cachecache_server-instances)
+    - [CLI flags you can use](#cli-flags-you-can-use)
+    - [The key behavioral split: **origin vs non-origin**](#the-key-behavioral-split-origin-vs-non-origin)
+    - [Practical Compose examples (patterns)](#practical-compose-examples-patterns)
+  - [Parameterizing `simulation.simulation` (based on `simulation.py` CLI arguments)](#parameterizing-simulationsimulation-based-on-simulationpy-cli-arguments)
+    - [CLI flags you can use](#cli-flags-you-can-use-1)
+    - [What you typically parametrize in Compose](#what-you-typically-parametrize-in-compose)
+    - [Notes that help avoid “why didn’t it do what I expected?” moments](#notes-that-help-avoid-why-didnt-it-do-what-i-expected-moments)
+
+## CDN_DT: Content Delivery Network Digital Twin
 
 ![Architecture](./docs/cdn_v1.png)
 
@@ -52,7 +89,7 @@ The system simulates the full lifecycle of a content request through a specializ
 *   Docker and Docker Compose
 *   Python 3.14+ (if running components locally)
 
-### Running the Simulation
+### Running the Simulation Locally
 The easiest way to start the entire environment (database, Grafana, and the simulation) is using Docker Compose:
 
 ```shell script
@@ -89,22 +126,13 @@ The simulation processes data in three main steps:
 
 ---
 
-## 🗺 Roadmap
 
-- [x] Consistent hashing for cache distribution.
-- [x] Euclidean distance-based Load Balancing.
-- [ ] **Prediction Engine:** Integrate ML models to forecast traffic spikes.
-- [ ] **Kubernetes/Swarm Support:** Scale services across multiple containers.
-- [ ] **Content Profiling:** Categorize VOD vs. Live stream behavior.
-
----
 
 ## 🎓 Contributors
 **ELTE - DT - CDN Team**
 *Part of the Digital Twin Research initiative.*
 
-# CDN_DT
-ELTE - DT - CDN - Digital Twin Repository
+# Implementation
 
 
 ## Stack:
@@ -137,25 +165,26 @@ Generated requests based on real data distribution:
                 - actual time = actual time + 1 s
                 - loop while actual time < end time
         
+## Deployment Options
 
     
-## Run simulation
+### Docker Compose
 (on server) tunneling out port 3000 for Grafana:
-- ``` ssh -L 3000:127.0.0.1:3000 ubuntu@192.168.176.65```
+- ``` ssh -L 3000:127.0.0.1:3000 <user>@<ip>```
 - ```git clone https://github.com/ELTE-DSED/CDN_DT.git``` or ```git pull``` to update 
 - check branch: ```git branch```, if not on ```feature/demo```, switch:```git switch feature/demo```
 - **single compose**: ```docker compose up``` (starts database, grafana an runs the simulation)
 
 
 - **monitor + simulation**:
-  - another ssh ```ssh ubuntu@192.168.176.65```
+  - another ssh ```ssh <user>@<ip>```
   - run the simulation: ```docker compose  up```
   - stop the simulation ```docker compose  down```
 
 
 
-# run simulation in swarm mode:
-## build service images and push to dockerhub
+### Docker Swarm
+#### build service images and push to dockerhub
 (from root, in case there have been changes)
 ```bash
 docker build --no-cache -t kppeterkiss/cdn-cache -f cdn_cache/Dockerfile .
@@ -172,7 +201,7 @@ docker push kppeterkiss/cdn-dashboard
 
 ***!!! stack deploy will always use the latest version in docker hub !!!***
 
-## create configs for grafana
+#### create configs for grafana
 
 
 ```bash
@@ -183,58 +212,15 @@ docker push kppeterkiss/cdn-dashboard
 
 Question: ahould we create secret separately?
 
-## start
+#### start
 
 - ```docker swarm init```
 - ```docker stack deploy -c swarm/docker-compose.yml sim_stack```
 
-## remove
+#### remove
 - ```docker stack rm sim_stack```
 
 ![Explorer connection](./docs/iflux-explorer-docker.png "Explorer connection")
-
-
-# v2
-
-Generalization:
- - integrate prediction engine
-   - *status: TBD*
- - abstraction of node:
-   - general task - something like producer, consumer,transmitter/processor
-   - dependency graphs - depends on what service
-   - abstraction for request processes
-   - *status: more or less ok, but other use cases are needed*
-
-Planned development - status:
-- consistent hashing (caching?)
-  - *status: done*
-
-- Change simulation
-    - change request sending
-        - from serial asynchronous
-        - to paralell asynchronous
-    - *status: - the requests can be ordered, does it make sense?*
-
-- Load Balancing
-    - introduce distance matrix, for handling multiple units / Pops
-    - *status: Euclidean distance done*
-- Sim. Of Time passage
-    - base version introduced
-    - need more complex solution?
-    - *status: TBD do we really need it?*
-
-- Visualization of sim.
-    - base version introduced
-    - intr. of handling multiple pops.
-    - introduce simulated time if possible (?)
-
-- CDN DT Documentation
-    - Developers documentation
-    - system design
-
-- Content profiling – if needed
-    - separate live stream, and VOD
-    - categorize VOD according to popularity
 
 
 ## Statistics and visualisation:
@@ -260,32 +246,156 @@ all quantities are counted for the predefined time window.(10s by default)
   - **edges=communication channels**
     - on the edges of the graph, the number of requests that were served is displayed as ```mainstat```, while as ```secondarystat``` again the percentage of the workload limit is displayed.
 
-Techical:
+## Creating service stack architecture:
 
-- 
-- adding **memory capacity** to the services
-- ```cdn_cache``` package for refactored implementation
-  - single container/code for all the cdn servers
-  - logic decoupled from Flask app to run simulations (without actual http communication, microservices, docker etc) 
+- we can use whatever layer structure we want, defining the name of the service type, and the name of service type we want to use as upstream.
+- for example:
+  - ```load_balancer``` - name: load balancer, upstream: deliverer
+  - ```deliverer``` - name: delivererm, upstream: acquirer
+  - ```acquirer``` - name: acquirer, upstream:fetcher
+  - ```fetcher``` - name: fetcher, upstream: origin
+  - ```origin``` - name: origin, upstream: -
 
-TODOs: 
-- **docker swarm/kubernetes** - multiple instances of the same services (left for TODOs)
-  - For easier system modelling we could multiply the entire stack—services are defined in docker-compose.yml
+- We might create multiple service stacks, defining a ```pop_id```, using this our new service will search for unstreams from the stack with the same ```pop_id```.
+- in ```./setups``` forlder there are predefined configs (```docker-compose.yml```)s for single and double pop setups, with 2 services  per layer per pop.
 
-- dashboard might be more adapted to the problem. For example, the critical node cuts the line of services
-- incorporating control logic—automatism for turning nodes on/off
-- 
+## Parameterizing `cdn_cache.cache_server` instances
 
-Elements of resilience:
-- if a request fails attempt to redirect - refreshing connections - if no connections are available -mark node as inactive
-  - soft shot down - then active is 0 but there are still upstreams then return requests
-        - thus we redirect after next update round 
-        - in simulation - how do we learn iif something is down? 
-                - usual update of load balancer services
-                - when this happens each lb should be asked about active sessions: a fast way for that? 
-                - dict of active sessions when start we register session and deliverer
-                - if  rewrite the values
-- alternatives? handling of failed requests ?
-  - 1 - retry - 3 times
-  - 2 - mark as failed and redirect to another node 
-  - should be handled by request router at the nodes
+Each cache-server container is started like:
+
+```yaml
+command: ["python", "-m", "cdn_cache.cache_server", "<flags...>"]
+```
+
+
+The flags configure **(a)** what kind of service the container represents (origin/fetcher/…), **(b)** how it finds and routes to its upstreams, and **(c)** performance/capacity + caching behavior.
+
+### CLI flags you can use
+
+| Flag | Type | Default | What it controls | When it matters most |
+|---|---:|---:|---|
+| `--influx_path` | `str` | `127.0.0.1:8181` | Where the service reports/queries runtime state & metrics (InfluxDB endpoint URL). | Always (stack wiring). In Compose you typically pass `http://influxdb3-core:8181`. |
+| `--service_type` | `str` | `"origin"` | What this instance *is* (e.g., `origin`, `fetcher`, `acquirer`, `deliverer`, `load_balancer`). | Always; also affects whether it behaves as an origin vs non-origin. |
+| `--port` | `str` | `"5000"` | The port the service binds to inside the container. | If multiple services share a network namespace/host ports, or you publish ports. (In your stack you mostly don’t publish these, so it’s mainly internal.) |
+| `--cache_type` | `str` | `None` | Cache eviction policy selector. If set to `"LRU"` it uses LRU; otherwise it falls back to LFU-style behavior. | For *non-origin* caches (fetcher/acquirer/deliverer). |
+| `--cache_size` | `int` | `1000` | Cache capacity in “chunks” (comment suggests ~2MB per chunk). | Same as above; impacts hit ratio and memory behavior. |
+| `--upstream_service_type` | `str` | `None` | What type of services this instance forwards misses/requests to upstream. | Required for non-origin services (fetcher→origin, acquirer→fetcher, deliverer→acquirer, etc.). |
+| `--upstream_routing` | `str` | `"closest"` | How to choose among multiple upstream instances (`"closest"` vs `"hashing"`). | When there are multiple upstream replicas and routing matters. |
+| `--pop_id` | `str` | `"1"` | Logical PoP identifier the service belongs to. | Multi-PoP simulations and dashboards/queries. |
+| `--location` | `str` | `None` | Location string (example format: `"(12.0,1.0)"`). Used to place the node for “closest” routing / topology. | Especially for `origin` (and generally anything using “closest”). |
+| `--time_resolution` | `float` | `10.0` | Refresh/aggregation window for network refresh + aggregated statistics. | Affects how often connections/stats are updated (and how capacities are interpreted). |
+| `--service_capacity` | `float` | `1000.0` | How many requests can be served per `time_resolution`. | Used for load metrics / throttling visualization. |
+| `--down_stream_bandwidth` | `float` | `1000.0` | Channel capacity (requests per `time_resolution`) for downstream edges in the graph. | Impacts “edge load” metrics/visualization. |
+
+### The key behavioral split: **origin vs non-origin**
+
+- If `--service_type origin`:
+  - It behaves like the content source.
+  - `--location` is meaningful to place it on the “map”.
+  - Upstream-related flags (`--upstream_service_type`, `--upstream_routing`) are typically irrelevant.
+
+- If `--service_type` is anything else (fetcher/acquirer/deliverer/load_balancer):
+  - It is treated as “non-origin” and will **route upstream on misses**.
+  - You should set:
+    - `--upstream_service_type <type>`
+    - optionally `--upstream_routing closest|hashing`
+  - Cache behavior (`--cache_type`, `--cache_size`) becomes important.
+
+### Practical Compose examples (patterns)
+
+**Origin node (no upstream):**
+```yaml
+command:
+  ["python","-m","cdn_cache.cache_server",
+   "--influx_path","http://influxdb3-core:8181",
+   "--service_type","origin",
+   "--location","(-50,-50)"]
+```
+
+
+**Fetcher nodes (cache + upstream to origin):**
+```yaml
+command:
+  ["python","-m","cdn_cache.cache_server",
+   "--influx_path","http://influxdb3-core:8181",
+   "--service_type","fetcher",
+   "--upstream_service_type","origin",
+   "--cache_type","LRU",
+   "--cache_size","2000",
+   "--upstream_routing","closest",
+   "--pop_id","1",
+   "--service_capacity","1500",
+   "--down_stream_bandwidth","1500"]
+```
+
+
+**Deliverers behind multiple upstreams (hashing fan-out):**
+```yaml
+command:
+  ["python","-m","cdn_cache.cache_server",
+   "--influx_path","http://influxdb3-core:8181",
+   "--service_type","deliverer",
+   "--upstream_service_type","acquirer",
+   "--upstream_routing","hashing"]
+```
+
+
+---
+
+## Parameterizing `simulation.simulation` (based on `simulation.py` CLI arguments)
+
+The simulation container is started like:
+
+```yaml
+command: ["python","-m","simulation.simulation","<flags...>"]
+```
+
+
+These flags control the **time window**, **speed**, and **dataset/load profile** of the generated requests.
+
+### CLI flags you can use
+
+| Flag | Type | Default | What it controls |
+|---|---:|---:|---|
+| `--influx_path` | `str` | `127.0.0.1:8181` | Influx endpoint the simulation uses for health checks + reporting graph/connection metrics. In Compose: `http://influxdb3-core:8181`. |
+| `--simulation_start_time` | `str` | `2024-05-15_18:20:00` | Simulation start timestamp. Expected format: `YYYY-MM-DD_HH:MM:SS`. |
+| `--simulation_lenght` | `str` | `60` | Length of the simulation window in seconds (note it’s a string argument, but interpreted as an integer). |
+| `--real_time` | `int` | `1` | `1` = replay roughly in real time (paced), `0` = run as fast as possible. |
+| `--max_sessions` | `int` | `-1` | Maximum sessions cap (`-1` means “no limit”). *(Whether it is actively enforced depends on the current implementation path.)* |
+| `--load` | `str` | `"normal"` | Chooses the workload profile. `"peak"` switches to the peak dataset and also adjusts start time to a peak-hour baseline; `"normal"` uses the normal dataset behavior. |
+
+### What you typically parametrize in Compose
+
+**Normal load, 3 minutes, paced (real-time):**
+```yaml
+command:
+  ["python","-m","simulation.simulation",
+   "--influx_path","http://influxdb3-core:8181",
+   "--simulation_start_time","2024-05-15_18:20:00",
+   "--simulation_lenght","180",
+   "--real_time","1",
+   "--load","normal"]
+```
+
+
+**Peak load, 10 minutes, fast replay:**
+```yaml
+command:
+  ["python","-m","simulation.simulation",
+   "--influx_path","http://influxdb3-core:8181",
+   "--simulation_lenght","600",
+   "--real_time","0",
+   "--load","peak"]
+```
+
+
+### Notes that help avoid “why didn’t it do what I expected?” moments
+
+- **Time format is strict**: use `2024-05-15_18:20:00` (underscore between date and time).
+- `--simulation_lenght` is seconds.
+- `--real_time=1` will pace the run; `0` will blast requests quickly (useful for quick tests, less realistic for “live” dashboard feel).
+- `--load=peak` changes behavior beyond just “more traffic” (it switches the input dataset and can override the start time baseline used for peak).
+
+---
+
+If you tell me which services you intend to replicate (e.g., multiple PoPs, multiple deliverers per PoP), I can propose a clean parameter scheme (naming + `pop_id` + `location` grid + routing choice) that scales without turning your Compose file into a novel.
